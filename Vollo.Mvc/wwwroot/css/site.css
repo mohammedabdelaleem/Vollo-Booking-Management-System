@@ -1,0 +1,84 @@
+html {
+    box-sizing: border-box;
+}
+
+*, *:before, *:after {
+    box-sizing: inherit;
+}  
+
+@media (min-width: 768px) {
+    html {
+        font-size: 16px;
+    }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+    position: relative;
+    min-height: 100%;
+}
+
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+    text-align: start;
+}
+
+.bottom-navbar .nav-link {
+    padding: 0.6rem 1rem; /* smaller padding */
+    font-size: 0.95rem; /* clean text size */
+}
+
+.bottom-navbar .nav-link i {
+        vertical-align: middle;
+}
+
+.white-td td {
+    color: white !important
+}
+
+.white-td:hover {
+    color: white !important;
+    opacity: 0.7
+}
+
+.white-td td:hover {
+    color: white !important;
+    opacity: 0.6
+}
+/* SweetAlert2 Dark Mode Fixes */
+body.dark-mode .swal2-dark-popup {
+    background-color: #1e1e2f !important;
+    color: #f1f1f1 !important;
+}
+
+body.dark-mode .swal2-dark-title {
+    color: #f8f9fa !important;
+}
+
+body.dark-mode .swal2-dark-text {
+    color: #dcdcdc !important;
+}
+
+/* Optional: dark icons look better slightly dimmed */
+body.dark-mode .swal2-icon {
+    filter: brightness(0.85);
+}
+
+#swal2-title {
+    color:white
+}
+
+/* pdf */
+.flex-pdf {
+  display:flex;
+  justify-content:space-evenly;
+  align-items:center;
+}

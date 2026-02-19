@@ -1,0 +1,121 @@
+﻿@using static SharedData.Status
+@{
+	TempData[SharedData.MainTitle] = "Booking Management";
+
+	// default behaviour for anchor tag is refresh the page 
+	string status = Context.Request.Query["status"].ToString();
+
+	var pending = "";
+	var approved = "";
+	var checkedIn = "";
+	var completed = "";
+	var cancelled = "";
+
+	switch (status)
+	{
+		case Pending:
+			pending = "text-white bg-success";
+			break;
+
+		case Approved:
+			approved = "text-white bg-success";
+			break;
+
+		case CheckedIn:
+			checkedIn = "text-white bg-success";
+			break;
+
+		case Completed:
+			completed = "text-white bg-success";
+			break;
+
+		case Cancelled:
+			cancelled = "text-white bg-success";
+			break;
+
+		default:
+			pending = "text-white bg-success";
+			break;
+	}
+
+}
+
+
+<div class="d-flex justify-content-end	 pb-4 pt-2">
+	<ul class="list-group list-group-horizontal-sm">
+		
+		<a style="text-decoration:none;" 
+		asp-area="@DefaultRoles.Admin" asp-controller="Booking" asp-action="Index" asp-route-status="@SharedData.Status.Pending">
+		<li style="background-color:transparent;color:white" class="list-group-item @pending">@SharedData.Status.Pending</li>
+		</a>
+
+		<a style="text-decoration:none" asp-area="@DefaultRoles.Admin" 
+		asp-controller="Booking" asp-action="Index" 
+		asp-route-status="@SharedData.Status.Approved">
+		<li style="background-color:transparent;color:white" class="list-group-item @approved">@SharedData.Status.Approved</li>
+		</a>
+
+		<a style="text-decoration:none" asp-area="@DefaultRoles.Admin"
+		   asp-controller="Booking" asp-action="Index"
+		   asp-route-status="@SharedData.Status.CheckedIn">
+		<li style="background-color:transparent;color:white" class="list-group-item @checkedIn">@SharedData.Status.CheckedIn</li>
+		</a>
+
+		<a style="text-decoration:none" asp-area="@DefaultRoles.Admin"
+		   asp-controller="Booking" asp-action="Index"
+		   asp-route-status="@SharedData.Status.Completed">
+		<li style="background-color:transparent;color:white" class="list-group-item @completed">@SharedData.Status.Completed</li>
+		</a>
+
+		<a style="text-decoration:none" asp-area="@DefaultRoles.Admin"
+		   asp-controller="Booking" asp-action="Index"
+		   asp-route-status="@SharedData.Status.Cancelled">
+		<li style="background-color:transparent;color:white" class="list-group-item @cancelled">@SharedData.Status.Cancelled</li>
+		</a>
+
+	</ul>
+</div>
+
+<table id="tblBookings" class="table table-hover">
+	<thead class="table-dark">
+		<tr>
+			<th>Id</th>
+			<th>Name</th>
+			<th>Phone</th>
+			<th>Email</th>
+			<th>Status</th>
+			<th>Check In Date</th>
+			<th>Nights</th>
+			<th>Total</th>
+			<th>Actions</th>
+
+		</tr>
+	</thead>
+
+	<tbody>
+
+	</tbody>
+</table>
+
+
+
+
+@section Styles {
+	<link rel="stylesheet" href="https://cdn.datatables.net/2.3.6/css/dataTables.dataTables.css" />
+}
+
+@section Scripts {
+
+	<script src="https://cdn.datatables.net/2.3.6/js/dataTables.js" asp-append-version="true"></script>
+	<script src="~/js/bookingsdatatable.js"></script>
+
+	<script>
+		$(document).ready(function () {
+			$('#tblBookings').DataTable();
+		});	
+	</script>
+
+}
+
+
+

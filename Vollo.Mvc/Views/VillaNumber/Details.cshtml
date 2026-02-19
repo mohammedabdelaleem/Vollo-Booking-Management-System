@@ -1,0 +1,29 @@
+﻿@model VillaNumber
+
+<div class="bg-gray-900 min-h-screen text-gray-200 p-8">
+    <div class="max-w-2xl mx-auto bg-gray-800 shadow-lg rounded-xl p-6">
+        <h2 class="text-3xl font-bold mb-6 text-white border-b border-gray-700 pb-2">Villa Number Details</h2>
+
+        <div class="space-y-4">
+            <div>
+                <label asp-for="VillaNo" class="text-gray-400 text-sm"></label>
+                <p class="text-lg font-semibold text-white">@Model.VillaNo</p>
+            </div>
+
+            <div>
+                <label asp-for="SpecialDetails" class="text-gray-400 text-sm"></label>
+                <p class="text-gray-300">@Html.Raw(Model.SpecialDetails)</p>
+            </div>
+
+            <div>
+                <label class="text-gray-400 text-sm">Villa</label>
+                <p class="text-lg font-semibold text-white">@Model.Villa?.Name</p>
+            </div>
+        </div>
+
+        <div class="mt-8 flex justify-between">
+            <a asp-action="Index" class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg">Back to List</a>
+            <a asp-action="Edit" asp-area="Admin" asp-route-id="@Model.Id" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg">Edit</a>
+        </div>
+    </div>
+</div>

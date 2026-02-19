@@ -1,0 +1,130 @@
+﻿@inject SignInManager<ApplicationUser> _signInManager
+
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@SharedData.WebsiteTitle</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Vollo.Mvc.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/spinner.css" />
+    @await RenderSectionAsync("Styles", required: false)
+
+</head>
+<body class="w-100">
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm  border-bottom box-shadow mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
+
+                    <img width="40" height="40"   src="~/Uploads/Website/logo.png" alt="logo" />
+                </a>
+
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                    <ul class="navbar-nav flex-grow-1">
+                        <li class="nav-item">
+                            <a class="nav-link " asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a class="nav-link " asp-area="" asp-controller="Home" asp-action="Test">Test</a>
+                        </li>
+
+                        @if (_signInManager.IsSignedIn(User) && User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item nav-profile dropdown">
+                                <a class="nav-link dropdown-toggle text-white" id="profileDropdown" href="#" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Content Management
+                                </a>
+                                <div class="dropdown-menu navbar-dropdown" aria-labelledby="profileDropdown">
+
+                                    <a class="dropdown-item" asp-area="admin" asp-controller="Villa" asp-action="Index">
+                                        <i class="mdi mdi-logout me-2"></i> Villas
+                                    </a>
+                                    <div class="dropdown-divider"></div>
+                                    <a class="dropdown-item" asp-area="admin" asp-controller="VillaNumber" asp-action="index">
+                                        <i class="mdi mdi-shopping fs-5 me-2"></i> Villa Numbers
+                                    </a>
+                                    <div class="dropdown-divider"></div>
+                                    <a class="dropdown-item" asp-area="admin" asp-controller="Amenity" asp-action="index">
+                                        <i class="mdi mdi-shopping fs-5 me-2"></i> Villa Amenities
+                                    </a>
+                                    <div class="dropdown-divider"></div>
+                                    <a class="dropdown-item" asp-area="admin" asp-controller="Booking" asp-action="index" asp-route-status="@SharedData.Status.Approved">
+                                        <i class="mdi mdi-shopping fs-5 me-2"></i> Bookings
+                                    </a>
+
+
+                                </div>
+                            </li>
+                        }
+                     
+                       
+                    </ul>
+                </div>
+
+                <div style="float:right;margin-right:30px">
+                    <ul class="navbar-nav flex-grow-1">
+						<li class="nav-item nav-profile dropdown">
+                            <a class="nav-link dropdown-toggle text-white" id="profileDropdown" href="#" data-bs-toggle="dropdown" aria-expanded="false">
+								Authentication
+							</a>
+							<div class="dropdown-menu navbar-dropdown" aria-labelledby="profileDropdown">
+								@if (_signInManager.IsSignedIn(User))
+								{
+                                    <a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="Me">
+                                        <i class="mdi mdi-logout me-2"></i> My Profile
+                                    </a>
+                                    <div class="dropdown-divider"></div>
+									<a class="dropdown-item" asp-area="" asp-controller="Auth" asp-action="Logout">
+										<i class="mdi mdi-logout me-2"></i> Signout
+									</a>
+									<div class="dropdown-divider"></div>
+									<a class="dropdown-item" asp-area="" asp-controller="Order" asp-action="MyOrders">
+										<i class="mdi mdi-shopping fs-5 me-2"></i> My Orders
+									</a>
+								}
+								else
+								{
+									<a class="dropdown-item" asp-area="" asp-controller="Auth" asp-action="Register">
+										<i class="mdi mdi-account-plus-outline me-2"></i> Register
+									</a>
+									<div class="dropdown-divider"></div>
+									<a class="dropdown-item" asp-area="" asp-controller="Auth" asp-action="Login">
+										<i class="mdi mdi-login me-2"></i> Login
+									</a>
+								}
+							</div>
+						</li>
+</ul>
+                   
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="mb-5">
+        <main role="main"  class="pb-3">
+            <div class="loading spinner" style="display:none"></div>
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted ">
+        <div class="container">
+            &copy; 2025 - Vollo.Mvc - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
