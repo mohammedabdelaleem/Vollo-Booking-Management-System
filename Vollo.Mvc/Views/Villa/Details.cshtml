@@ -1,0 +1,89 @@
+﻿@model Villa
+
+@{
+    ViewData["Title"] = "Villa Details";
+}
+
+<div class="card shadow-sm rounded mt-4">
+    <div class="row g-0">
+
+        <!-- IMAGE SECTION -->
+        <div class="col-md-4 d-flex align-items-center justify-content-center p-3">
+            <img src="@(Url.Content(Model.ImageUrl != null
+                ? $"~/Uploads/Villa/{Model.ImageUrl}"
+                : "~/Uploads/Villa/x.png"))"
+                 alt="@Model.Name"
+                 class="img-fluid rounded"
+                 style="max-width:100%; max-height:320px; object-fit:cover;" />
+        </div>
+
+        <!-- DETAILS SECTION -->
+        <div class="col-md-8">
+            <div class="card-body">
+
+                <h2 class="card-title mb-1">@Model.Name</h2>
+
+                <p class="text-muted mb-3">
+                    @Html.Raw(Model.Description)
+                </p>
+
+                <dl class="row">
+                    <dt class="col-sm-4">Location</dt>
+                    <dd class="col-sm-8">@Model.Location</dd>
+
+                    <dt class="col-sm-4">Price Per Night</dt>
+                    <dd class="col-sm-8">@Model.PricePerNight.ToString("C")</dd>
+
+                    <dt class="col-sm-4">Occupancy</dt>
+                    <dd class="col-sm-8">@Model.Occupancy people</dd>
+
+                    <dt class="col-sm-4">Square Feet</dt>
+                    <dd class="col-sm-8">@Model.Sqft sqft</dd>
+                </dl>
+
+                <!-- AUDIT INFO (ADMIN ONLY) -->
+                @if (User.IsInRole("Admin"))
+                {
+                    <hr />
+                    <h5 class="mb-3">Audit Information</h5>
+                    <dl class="row">
+                        <dt class="col-sm-4">Created By</dt>
+                        <dd class="col-sm-8">@(Model.CreatedBy ?? "N/A")</dd>
+
+                        <dt class="col-sm-4">Created Date</dt>
+                        <dd class="col-sm-8">
+                            @(Model.CreatedDate != default
+                                ? Model.CreatedDate.ToString("yyyy-MM-dd HH:mm")
+                                : "N/A")
+                        </dd>
+
+                        <dt class="col-sm-4">Updated By</dt>
+                        <dd class="col-sm-8">@(Model.UpdatedBy ?? "N/A")</dd>
+
+                        <dt class="col-sm-4">Updated Date</dt>
+                        <dd class="col-sm-8">
+                            @(Model.UpdatedDate?.ToString("yyyy-MM-dd HH:mm") ?? "N/A")
+                        </dd>
+                    </dl>
+                }
+
+                <hr />
+
+                <!-- BUTTONS -->
+                @if (User.IsInRole("Admin"))
+                {
+                    <div class="d-flex gap-2">
+                        <a asp-action="Index" asp-area="Admin" class="btn btn-outline-secondary">← Back</a>
+                        <a asp-action="Edit" asp-area="Admin" asp-route-id="@Model.Id" class="btn btn-primary">Edit</a>
+                        <a asp-action="Delete" asp-area="Admin" asp-route-id="@Model.Id" class="btn btn-danger">Delete</a>
+                    </div>
+                }
+                else
+                {
+                    <a asp-action="Index" asp-controller="Home" class="btn btn-outline-secondary">← Home</a>
+                }
+
+            </div>
+        </div>
+    </div>
+</div>

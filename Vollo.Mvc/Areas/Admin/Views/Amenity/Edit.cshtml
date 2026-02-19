@@ -1,0 +1,97 @@
+﻿@model AmenityVM
+
+<div class="content-wrapper">
+    <div class="page-header mb-4">
+        <h3 class="page-title text-primary">
+            🎭 Manage Amenity
+        </h3>
+
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item">
+                    <a asp-controller="Amenity" asp-action="Index" asp-area="admin">Amenity</a>
+                </li>
+                <li class="breadcrumb-item active" aria-current="page">
+                    @(Model.Amenity.Id == 0 ? "Create" : "Edit")
+                </li>
+            </ol>
+        </nav>
+    </div>
+
+    <form method="post" asp-controller="Amenity" asp-area="Admin" asp-action="Save" class="row g-4">
+
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+
+                    <h4 class="card-title mb-3">Amenity Info</h4>
+
+                    <div asp-validation-summary="All" class="text-danger my-3"></div>
+
+                    <!-- Hidden audit fields -->
+                    <input asp-for="Amenity.Id" type="hidden" /> 
+                    <input asp-for="Amenity.CreatedDate" type="hidden" />
+                    <input asp-for="Amenity.CreatedBy" type="hidden" />
+                    <input asp-for="Amenity.UpdatedDate" type="hidden" />
+                    <input asp-for="Amenity.UpdatedBy" type="hidden" />
+
+                    <div class="form-group mb-3">
+                        <label asp-for="Amenity.Name" class="form-label fw-bold"></label>
+                        <input asp-for="Amenity.Name" class="form-control" placeholder="Name"/>
+                        <span asp-validation-for="Amenity.Name" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Amenity dropdown -->
+                    <div class="form-group mb-3">
+                        <label asp-for="Amenity.VillaId" class="form-label fw-bold"></label>
+                        <select asp-for="Amenity.VillaId" asp-items="Model.VillaList"
+                                class="form-select">
+                            <option disabled selected>-- Select Villa --</option>
+                        </select>
+                        <span asp-validation-for="Amenity.VillaId" class="text-danger small"></span>
+                    </div>
+
+                  
+                    <!-- Special Details -->
+                    <div class="form-group mb-3">
+                        <label asp-for="Amenity.Description" class="form-label fw-bold"></label>
+                        <textarea asp-for="Amenity.Description"
+                                  id="editor1"
+                                  class="form-control text-primary" rows="5"
+                                  placeholder="Enter Special Details..."
+                                  style="color:black !important ;background-color:#1f1f1f   "></textarea>
+                        <span asp-validation-for="Amenity.Description" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-3">
+                        <button type="submit" class="btn btn-gradient-primary px-4">💾 Save</button>
+                        <a asp-action="Index" asp-controller="Amenity" asp-area="Admin"
+                           class="btn btn-light px-4">↩ Back</a>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </form>
+</div>
+
+@section Scripts {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+
+    <script src="https://cdn.ckeditor.com/ckeditor5/41.2.1/classic/ckeditor.js"></script>
+    <script>
+        ClassicEditor
+            .create(document.querySelector('#editor1'))
+            .catch(error => console.error(error));
+    </script>
+}
+
+                           @section Styles {
+                               <style>
+        .ck.ck-editor__main > .ck-editor__editable {
+            background:black !important ;
+        }
+                               </style>
+
+                           }

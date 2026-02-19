@@ -1,0 +1,76 @@
+﻿@model List<VillaNumber>
+
+
+@{
+	TempData[SharedData.MainTitle] = "Villa Number Management";
+}
+
+<table class="table table-hover">
+
+	<thead class="table-dark">
+		<tr>
+			<th>Villa Name</th>
+			<th>Villa Number</th>
+			<th>Special Details</th>
+			<th>Actions</th>
+		</tr>
+	</thead>
+
+	<tbody>
+		@foreach (var item in Model)
+		{
+			<tr class="white-td " data-id="@item.VillaNo">
+				
+				<td>@item.Villa?.Name</td>
+				<td>@item.VillaNo</td>
+				<td>@Html.Raw(item.SpecialDetails)</td>
+			
+				<td>
+					<div class="mt-auto text-center">
+						<a asp-controller="VillaNumber" asp-action="Details" asp-route-id="@item.VillaNo" asp-area=""
+						   class="btn btn-sm btn-outline-primary me-2">
+							<i class="bi bi-eye"></i>
+						</a>
+						<a asp-controller="VillaNumber" asp-action="Edit" asp-area="Admin" asp-route-id="@item.VillaNo"
+						   class="btn btn-sm btn-outline-warning me-2">
+							<i class="bi bi-pencil-square"></i>
+						</a>
+
+
+						<button data-id="@item.VillaNo" onclick="deleteItem(@item.VillaNo, 'VillaNumber')"
+								class="btn btn-danger btn-sm">
+							<i class="bi bi-trash"></i>
+						</button>
+
+					</div>
+				</td>
+			</tr>
+		}
+	</tbody>
+</table>
+
+<form id="deleteForm">
+	@Html.AntiForgeryToken()
+</form>
+
+@{
+	var addNewVm = new AreaControllerActionVm
+			{
+				Area = "Admin",
+				Controller = "VillaNumber",
+				Action = "Edit"
+			};
+}
+<partial name="_Create" model="@addNewVm" />
+
+
+@section Styles {
+
+	<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+}
+
+@section Scripts {
+	<script src="~/js/deleteitem.js"></script>
+
+}
+

@@ -1,0 +1,75 @@
+﻿
+@model List<Amenity>
+
+@{
+	TempData[SharedData.MainTitle] = "Amenity Management";
+}
+
+<table class="table table-hover">
+
+	<thead class="table-dark">
+		<tr>
+			<th>Id</th>
+			<th>Name</th>
+			<th>Villa Name</th>
+			<th>Actions</th>
+		</tr>
+	</thead>
+
+	<tbody>
+		@foreach (var item in Model)
+		{
+			<tr class="white-td " data-id="@item.Id">
+
+				<td>@item.Id</td>
+				<td>@item.Name	</td>
+				<td>@item.Villa?.Name</td>
+				<td>
+					<div class="">
+						<a asp-controller="Amenity" asp-action="Details" asp-route-id="@item.Id" asp-area=""
+						   class="btn btn-sm btn-outline-primary me-2">
+							<i class="bi bi-eye"></i>
+						</a>
+						<a asp-controller="Amenity" asp-action="Edit" asp-area="Admin" asp-route-id="@item.Id"
+						   class="btn btn-sm btn-outline-warning me-2">
+							<i class="bi bi-pencil-square"></i>
+						</a>
+
+
+						<button data-id="@item.Id" onclick="deleteItem(@item.Id	, 'Amenity')"
+								class="btn btn-danger btn-sm">
+							<i class="bi bi-trash"></i>
+						</button>
+
+					</div>
+				</td>
+			</tr>
+		}
+	</tbody>
+</table>
+
+<form id="deleteForm">
+	@Html.AntiForgeryToken()
+</form>
+
+@{
+	var addNewVm = new AreaControllerActionVm
+			{
+				Area = "Admin",
+				Controller = "Amenity",
+				Action = "Edit"
+			};
+}
+<partial name="_Create" model="@addNewVm" />
+
+
+@section Styles {
+
+	<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+}
+
+@section Scripts {
+	<script src="~/js/deleteitem.js"></script>
+
+}
+

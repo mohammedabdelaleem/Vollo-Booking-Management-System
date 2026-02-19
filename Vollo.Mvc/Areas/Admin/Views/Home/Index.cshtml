@@ -1,0 +1,250 @@
+﻿﻿@{
+	ViewData["Title"] = "Home Page";
+}
+<div class="row g-3">
+    <div class="col-xl-4 col-md-6 col-sm-12">
+        <div class="card bg-dark text-white shadow-sm h-100">
+
+            <div class="card-body d-flex flex-column justify-content-between px-3 pt-3 pb-2">
+
+                <!-- Header -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-uppercase fw-semibold mb-0" style="letter-spacing:1px">
+                        Total Bookings
+                    </h6>
+                    <i class="fa-solid fa-calendar-check fs-4 text-danger"></i>
+                </div>
+
+                <!-- Main Content -->
+                <div class="row align-items-center">
+                    <!-- Number -->
+                    <div class="col-6">
+                        <h2 class="fw-bold mb-4" id="totalBookingsCount">
+                            N/A
+                        </h2>
+                        <small class=" pt-4" id="currentMonthCount">
+                            
+                        </small>
+                    </div>
+
+                    <!-- Apex Radial Chart -->
+                    <div class="col-6 d-flex justify-content-center align-items-center text-center">
+                        <!--bootstrap variable  :  data-colors='["--bs-success"]'-->
+                        <div id="totalBookingsRadialChart"
+                             data-colors='["--bs-success"]'
+                             style="min-height:120px; width:120px;">
+                        </div>
+                    </div>  
+                </div>
+
+                <!-- Loading Spinner -->
+                <div class="text-center mt-3 chart-spinner d-none">
+                    <div class="spinner-border spinner-border-sm text-light" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+     <div class="col-xl-4 col-md-6 col-sm-12">
+        <div class="card bg-dark text-white shadow-sm h-100">
+
+            <div class="card-body d-flex flex-column justify-content-between px-3 pt-3 pb-2">
+
+                <!-- Header -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-uppercase fw-semibold mb-0" style="letter-spacing:1px">
+                        Total Users
+                    </h6>
+                    <i class="fa-solid fa-user-check fs-4 text-success"></i>
+                </div>
+
+                <!-- Main Content -->
+                <div class="row align-items-center">
+                    <!-- Number -->
+                    <div class="col-6">
+                        <h2 class="fw-bold mb-4" id="totalUsersCount">
+                            N/A
+                        </h2>
+                        <small class=" pt-4" id="currentMonthUsersCount">
+                            
+                        </small>
+                    </div>
+
+                    <!-- Apex Radial Chart -->
+                    <div class="col-6 d-flex justify-content-center align-items-center text-center">
+                        <!--bootstrap variable  :  data-colors='["--bs-success"]'-->
+                        <div id="totalUsersRadialChart"
+                             data-colors='["--bs-info"]'
+                             style="min-height:120px; width:120px;">
+                        </div>
+                    </div>  
+                </div>
+
+                <!-- Loading Spinner -->
+                <div class="text-center mt-3 chart-spinner d-none">
+                    <div class="spinner-border spinner-border-sm text-light" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-6 col-sm-12">
+        <div class="card bg-dark text-white shadow-sm h-100">
+
+            <div class="card-body d-flex flex-column justify-content-between px-3 pt-3 pb-2">
+
+                <!-- Header -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-uppercase fw-semibold mb-0" style="letter-spacing:1px">
+                        Total Revenue
+                    </h6>
+					<i class="fa-solid fa-coins fs-4 text-info"></i>
+                </div>
+
+                <!-- Main Content -->
+                <div class="row align-items-center">
+                    <!-- Number -->
+                    <div class="col-8">
+                        <h2 class="fw-bold mb-4" id="totalRevenueCount">
+                            N/A
+                        </h2>
+                        <small class=" pt-4" id="currentMonthRevenue">
+
+                        </small>
+                    </div>
+
+                    <!-- Apex Radial Chart -->
+                    <div class="col-4 d-flex justify-content-center align-items-center text-center">
+                        <!--bootstrap variable  :  data-colors='["--bs-success"]'-->
+                        <div id="totalRevenueRadialChart"
+                             data-colors='["#FFEA00"]'
+                             style="min-height:120px; width:120px;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div class="text-center mt-3 chart-spinner d-none">
+                    <div class="spinner-border spinner-border-sm text-light" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <div class="col-xl-8 col-md-12 col-sm-12">
+        <div class="card bg-dark text-white shadow-sm h-100">
+
+            <div class="card-body d-flex flex-column justify-content-between px-3 pt-3 pb-2">
+
+                <!-- Header -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-uppercase fw-semibold mb-0" style="letter-spacing:1px">
+                        New Members And Bookings In Past 40 Days
+                    </h6>
+                    <i class="fa-solid fa-coins fs-4 text-info"></i>
+                </div>
+
+                <!-- Main Content -->
+                <div class=" align-items-center justify-content-center w-100" >
+                    <!-- Apex Radial Chart -->
+                    <div class=" d-flex justify-content-center align-items-center text-center ">
+                        <!--bootstrap variable  :  data-colors='["--bs-success"]'-->
+                        <div id="newMembersAndBookingsLineChart"
+                             data-colors='["#F2F230","#2D99C8"]'
+                             class="w-100"
+                        >
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div class="text-center mt-3 chart-spinner d-none">
+                    <div class="spinner-border spinner-border-sm text-light" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-12 col-sm-12">
+        <div class="card bg-dark text-white shadow-sm h-100">
+
+            <div class="card-body d-flex flex-column justify-content-between px-3 pt-3 pb-2">
+
+                <!-- Header -->
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-uppercase fw-semibold mb-0" style="letter-spacing:1px">
+                        Customer Bookings
+                    </h6>
+                    <i class="fa-solid fa-coins fs-4 text-info"></i>
+                </div>
+
+                <!-- Main Content -->
+                <div class="row align-items-center justify-content-center">
+                    <!-- Apex Radial Chart -->
+                    <div class="col-4 d-flex justify-content-center align-items-center text-center">
+                        <!--bootstrap variable  :  data-colors='["--bs-success"]'-->
+                        <div id="customerBookingsPieChart"
+                             data-colors='["#F2F230","#2D99C8"]'
+                             >
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div class="text-center mt-3 chart-spinner d-none">
+                    <div class="spinner-border spinner-border-sm text-light" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/Dashboard/radialChart.js"></script>
+    <script src="~/js/Dashboard/getTotalBookingsRadial.js"></script>
+    <script src="~/js/Dashboard/getTotalRevenueRadial.js"></script>
+    <script src="~/js/Dashboard/getTotalUsersRadial.js"></script>
+    <script src="~/js/Dashboard/getCustomersBookingPieChart.js"></script>
+    <script src="~/js/Dashboard/getCustomerAndBookingLineChart.js"></script>
+
+                    }
+
+
+
+@section Styles {
+						<style>
+        .bg-gradient-dark {
+            background: linear-gradient(135deg, #1f1f1f, #2c2c2c);
+        }
+
+        .card {
+            border-radius: 14px;
+        }
+
+            .card h2 {
+                letter-spacing: 0.5px;
+            }
+
+        .text-muted {
+            opacity: 0.75;
+        }
+
+
+						</style>
+					}

@@ -1,0 +1,128 @@
+﻿@model HomeVm
+
+<div>
+    @{
+        var images = new List<string>();
+
+        for (int i = 0; i < 7; i++)
+        {
+            images.Add($"{i + 1}.jpg");
+        }
+
+        images.Add("8.webp");
+    }
+
+    <div id="carouselExampleIndicators" class="carousel slide">
+
+        <!-- Indicators -->
+        <div class="carousel-indicators">
+            @for (int i = 0; i < images.Count; i++)
+            {
+                <button type="button"
+                        data-bs-target="#carouselExampleIndicators"
+                        data-bs-slide-to="@i"
+                        class="@(i == 0 ? "active" : "")"
+                        aria-current="@(i == 0 ? "true" : null)"
+                        aria-label="Slide @(i + 1)">
+                </button>
+            }
+        </div>
+
+        <!-- Slides -->
+        <div class="carousel-inner">
+            @for (int i = 0; i < images.Count - 1; i++)
+            {
+                <div class="carousel-item @(i == 0 ? "active" : "")">
+                    <img src="@Url.Content($"~/Uploads/Images/Sliders/{images[i]}")"
+                         onerror="this.src='@Url.Content("~/Uploads/Images/x.png")'"
+                         class="d-block"
+                         style="height:80vh;width:90%;margin:0 auto"
+                         alt="Slide @(i + 1)">
+                </div>
+            }
+        </div>
+
+        <!-- Controls -->
+        <button class="carousel-control-prev" type="button"
+                data-bs-target="#carouselExampleIndicators" data-bs-slide="prev">
+            <span class="carousel-control-prev-icon"></span>
+            <span class="visually-hidden">Previous</span>
+        </button>
+
+        <button class="carousel-control-next" type="button"
+                data-bs-target="#carouselExampleIndicators" data-bs-slide="next">
+            <span class="carousel-control-next-icon"></span>
+            <span class="visually-hidden">Next</span>
+        </button>
+    </div>
+
+    <form method="post"
+          asp-action="GetVillaListByDate">
+         <!--  asp-route-nights="Nights" asp-route-checkInDate="CheckIndate"--> 
+        @Html.AntiForgeryToken()
+
+        <div class="row p-0 mx-0 py-4">
+
+            <div class="col-12 col-md-5  offset-md-1 pl-2  pr-2 pr-md-0">
+                <div class="form-group">
+                    <label>Check In Date</label>
+                    <input asp-for="CheckInDate" type="date" class="form-control" />
+                </div>
+            </div>
+
+            <div class="col-8 col-md-3 pl-2 pr-2">
+                <div class="form-group">
+                    <label>No. of nights</label>
+                    <select class="form-select" asp-for="Nights">
+                        @for (var i = 1; i < 11; i++)
+                        {
+                            <option value="@i">@i</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="col-4 col-md-2 pt-4 pr-2">
+                <div class="form-group">
+                    <!-- we need button type not submit , no need for posting data we will use ajax call-->
+                    <button type="button" id="btnCheckAvailability" class="btn btn-success btn-block">
+                        <i class="bi bi-search"></i>  &nbsp; Check Availability
+                    </button>
+
+                </div>
+            </div>
+
+        </div>
+        <partial name="_VillaList" model="Model" />
+    </form>
+</div>
+@section Scripts {
+    <script>
+        $("#btnCheckAvailability").on("click", FnLoadVillaList);
+
+        function FnLoadVillaList() {
+            $('.spinner').show();
+
+            var objData = {
+                checkInDate: $("#CheckInDate").val(),
+                nights: $("#Nights").val(),
+                __RequestVerificationToken:
+                    $('input[name="__RequestVerificationToken"]').val()
+            };
+
+            $.ajax({
+                url: '@Url.Action("GetVillaListByDate", "Home")',
+                data: objData,
+                type: "POST",
+                success: function (data) {
+                    $("#VillasList").html(data);// i think this is not affected
+                    $('.spinner').hide();
+                },
+                error: function (response) {
+                    $('.spinner').hide();
+                    alert(response.responseText);
+                }
+            });
+        }
+    </script>
+}
