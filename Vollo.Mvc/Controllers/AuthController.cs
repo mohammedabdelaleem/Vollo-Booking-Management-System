@@ -8,7 +8,8 @@ public class AuthController
 	SignInManager<ApplicationUser> signInManager,
 	RoleManager<ApplicationRole> roleManager,
 	IEmailService emailService,
-	IFileService fileService) : Controller
+	IFileService fileService,
+	ILogger<AuthController> logger) : Controller
 {
 	private readonly UserManager<ApplicationUser> _userManager = userManager;
 	private readonly SignInManager<ApplicationUser> _signInManager = signInManager;
@@ -252,19 +253,32 @@ public class AuthController
 		if (!ModelState.IsValid)
 			return View(model);
 
-		if (await _userManager.FindByEmailAsync(model.Email) is not { } user)
+		// SECURITY - "Account enumeration".
+		// Problem: "User Not Found" told anyone which emails have an account here. Attackers
+		// collect such lists for password guessing and phishing.
+		// Fix: give the SAME answer whether the account exists or not. The SentEmail page
+		// says "If an account exists for that address...".
+		// Limitation: sending an email takes time, so a careful attacker may still measure
+		// the difference. A background email queue would close that gap. #LEARN-09
+		if (await _userManager.FindByEmailAsync(model.Email) is { } user)
 		{
-			ModelState.AddModelError("", "User Not Found");
-			return View(model);
+			var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
+			var resetLink = Url.Action("ChangePassword", "Auth", new { email = user.Email, token = resetToken }, Request.Scheme);
+
+			var subject = "Reset Password";
+			var body = $"Please Reset Your Password By Clicking Here: <a href='{resetLink}'>Reset Password</a>";
+
+			try
+			{
+				await _emailService.SendEmailAsync(user.Email!, subject, body);
+			}
+			catch (Exception ex)
+			{
+				// An email error happens only for real accounts. Showing it would reveal
+				// that the account exists, so we log it for ourselves instead. #LEARN-09
+				logger.LogError(ex, "Couldn't send a password reset email to user {UserId}", user.Id);
+			}
 		}
-
-		var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
-		var resetLink = Url.Action("ChangePassword", "Auth", new { email = user.Email, token = resetToken }, Request.Scheme);
-
-		var subject = "Reset Password";
-		var body = $"Please Reset Your Password By Clicking Here: <a href='{resetLink}'>Reset Password</a>";
-
-		await _emailService.SendEmailAsync(user.Email, subject, body);
 
 		return RedirectToAction("SentEmail");
 	}
@@ -295,9 +309,13 @@ public class AuthController
 		//		return View(model); 
 		//	}
 
+		// The reset form must not reveal accounts either. An unknown email gets the same
+		// message as a bad token. #LEARN-09
+		const string invalidLink = "This reset link is invalid or has expired. Request a new one.";
+
 		if (await _userManager.FindByEmailAsync(model.Email) is not { } user)
 		{
-			ModelState.AddModelError("", "User Not Found");
+			ModelState.AddModelError("", invalidLink);
 			return View(model);
 		}
 
@@ -305,8 +323,10 @@ public class AuthController
 		var resetResult = await _userManager.ResetPasswordAsync(user, model.Token, model.NewPassword);
 		if (!resetResult.Succeeded)
 		{
+			// Identity's "Invalid token." text is replaced with our shared message.
+			// Other errors, such as password rules, appear only with a valid token. #LEARN-09
 			foreach (var error in resetResult.Errors)
-				ModelState.AddModelError("", error.Description);
+				ModelState.AddModelError("", error.Code == "InvalidToken" ? invalidLink : error.Description);
 
 			return View(model);
 		}
