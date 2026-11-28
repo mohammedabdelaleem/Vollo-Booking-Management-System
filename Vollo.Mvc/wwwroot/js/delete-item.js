@@ -19,6 +19,8 @@ document.addEventListener("click", function (e) {
             id: button.dataset.id,
             __RequestVerificationToken: document.querySelector('#deleteForm input[name="__RequestVerificationToken"]').value
         });
+        // Some records have a two-part key. Send the second part when the button has it. #LEARN-08
+        if (button.dataset.villaId) body.append("villaId", button.dataset.villaId);
         button.disabled = true;
         fetch("/Admin/" + button.dataset.delete + "/Delete", { method: "POST", body: body })
             .then(function (response) {
