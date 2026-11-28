@@ -14,10 +14,16 @@ public class BookingController(IUnitOfWork unitOfWork,
   private readonly UserManager<ApplicationUser> _userManager = userManager;
 
 
-  public IActionResult MyBookings()
+  public async Task<IActionResult> MyBookings(CancellationToken cancellationToken = default)
   {
+    var userId = User.GetUserId();
 
-    return View();
+    var bookings = await _unitOfWork.Booking.GetAllAsync(
+        x => x.UserId == userId,
+        include: q => q.Include(x => x.Villa),
+        cancellationToken: cancellationToken);
+
+    return View(bookings.OrderByDescending(x => x.BookingDate).ToList());
   }
 
 

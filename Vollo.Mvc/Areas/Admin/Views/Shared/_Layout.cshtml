@@ -1,299 +1,80 @@
-﻿@inject UserManager<ApplicationUser> _userManager
-@inject SignInManager<ApplicationUser> _signInManager
-
+@inject UserManager<ApplicationUser> _userManager
+@{
+    var currentAdmin = await _userManager.GetUserAsync(User);
+    var adminName = string.IsNullOrWhiteSpace(currentAdmin?.FullName) ? "Admin" : currentAdmin.FullName;
+    var photo = string.IsNullOrEmpty(currentAdmin?.ImageName) ? "x.png" : currentAdmin.ImageName;
+    var current = ViewContext.RouteData.Values["controller"]?.ToString();
+    var links = new[]
+    {
+        (Controller: "Home", Label: "Dashboard", Icon: "bi-speedometer2"),
+        (Controller: "Booking", Label: "Bookings", Icon: "bi-calendar2-check"),
+        (Controller: "Villa", Label: "Villas", Icon: "bi-houses"),
+        (Controller: "VillaNumber", Label: "Villa numbers", Icon: "bi-123"),
+        (Controller: "Amenity", Label: "Amenities", Icon: "bi-stars"),
+        (Controller: "User", Label: "Users", Icon: "bi-people"),
+        (Controller: "Role", Label: "Roles", Icon: "bi-person-badge")
+    };
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <!-- Required meta tags -->
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <title>Purple Admin</title>
-    <!-- plugins:css -->
-    <link rel="stylesheet" href="~/Admin/vendors/mdi/css/materialdesignicons.min.css">
-    <link rel="stylesheet" href="~/Admin/vendors/css/vendor.bundle.base.css">
-    <!-- endinject -->
-    <!-- Plugin css for this page -->
-    <link rel="stylesheet" href="~/Admin/vendors/font-awesome/css/font-awesome.min.css" />
-    <link rel="stylesheet" href="~/Admin/vendors/bootstrap-datepicker/bootstrap-datepicker.min.css">
-    <!-- End plugin css for this page -->
-    <!-- inject:css -->
-    <!-- endinject -->
-    <!-- Layout styles -->
-
-    <link rel="stylesheet" href="~/Admin/css/demo_2/style.css">
-    <!-- End layout styles -->
-    <link rel="shortcut icon" href="~/Admin/images/favicon.png" />
-
-    <link href="~/css/toastr.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link href="/css/Dashboard/apexcharts.css" rel="stylesheet" />
-    <link href="/css/adminSite" rel="stylesheet" />
-
-    @RenderSection("Styles", false)
-    <style>
-        /* FORCE toastr error toast to be solid red, no matter what theme */
-        #toast-container > .toast-error,
-        .toast.toast-error,
-        .toast-error,
-        #toast-container > div.toast-error {
-            background-color: #d63031 !important;
-            border-color: #b71c1c !important;
-            color: #ffffff !important;
-            background-image: none !important;
-        }
-
-            /* Icon fix */
-            .toast.toast-error .toast-message,
-            #toast-container > .toast-error .toast-message {
-                color: #ffffff !important;
-            }
-
-            .logoo {
-                width:30px !important;
-                height:35px !important;
-            }
-
-
-        .my-heart {
-            font-size: 20px;
-            display: inline-block;
-            animation: heartBeat 5s ease-in-out infinite !important;
-        }
-
-        @@keyframes heartBeat {
-
-            0% {
-                transform: scale(1);
-                opacity: .7;
-            }
-
-            25% {
-                transform: scale(1.15);
-                opacity: 1;
-            }
-
-            50% {
-                transform: scale(1);
-                opacity: .9;
-            }
-
-            75% {
-                transform: scale(1.15);
-                opacity: 1;
-            }
-
-            100% {
-                transform: scale(1);
-                opacity: .7;
-            }
-        }
-    </style>
+    <partial name="~/Views/Shared/_Head.cshtml" />
+    <meta name="robots" content="noindex, nofollow" />
+    @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
 </head>
-<body>
-    <div class="container-scroller">
-        <!-- partial:partials/_navbar.html -->
-        <nav class="navbar default-layout-navbar col-lg-12 col-12 p-0 fixed-top d-flex flex-row">
-            <div class="text-center navbar-brand-wrapper d-flex align-items-center justify-content-start">
-                <a class="navbar-brand brand-logo" asp-area="Admin" asp-controller="Home" asp-action="Index">
-                    <img class="logooo" src="~/Uploads/Website/logo.png" width="35" height="30"  alt="logo" />
+<body class="v-admin">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="v-admin-shell">
+        <aside class="offcanvas-lg offcanvas-start v-sidebar" tabindex="-1" id="adminNav" aria-label="Admin menu">
+            <div class="d-flex flex-column h-100 w-100 p-3">
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <a class="v-brand" asp-area="Admin" asp-controller="Home" asp-action="Index">
+                        <img src="~/Uploads/Website/logo.png" width="38" height="38" alt="" /><span>Vollo admin</span>
                     </a>
-                <a class="navbar-brand brand-logo-mini" href="/Admin/Home/Index">
-                    <img class="logooo" src="~/Uploads/Website/logo.png" width="35" height="30" alt="logo" />
-                    </a>
-            </div>
-            <div class="navbar-menu-wrapper d-flex align-items-stretch">
-                <button class="navbar-toggler navbar-toggler align-self-center" type="button" data-toggle="minimize">
-                    <span class="mdi mdi-menu"></span>
-                </button>
-                <div class="search-field d-none d-md-block">
-                    <form class="d-flex align-items-center h-100" action="#">
-                        <div class="input-group">
-                            <div class="input-group-prepend bg-transparent">
-                                <i class="input-group-text border-0 mdi mdi-magnify"></i>
-                            </div>
-                            <input type="text" class="form-control bg-transparent border-0" placeholder="Search projects">
-                        </div>
-                    </form>
+                    <button type="button" class="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#adminNav" aria-label="Close menu"></button>
                 </div>
-                <ul class="navbar-nav navbar-nav-right">
-                    <li class="nav-item nav-profile dropdown">
-                        <a class="nav-link dropdown-toggle" id="profileDropdown" href="/Admin/Home/Index" data-bs-toggle="dropdown" aria-expanded="false">
-                            <div class="nav-profile-img">
-                                @{
-                                    ApplicationUser currentAdmin = await @_userManager.FindByEmailAsync(User.Identity.Name);
-
-                                }
-                                <img src="~/Uploads/Users/@currentAdmin!.ImageName" alt="image">
-                                <span class="availability-status online"></span>
-                            </div>
-                            <div class="nav-profile-text">
-                                <p class="mb-1">@currentAdmin.FullName</p>
-                            </div>
-                        </a>
-                        <div class="dropdown-menu navbar-dropdown" aria-labelledby="profileDropdown">
-                            @if (_signInManager.IsSignedIn(User))
-                            {
-                                <a class="dropdown-item" asp-area="" asp-controller="Auth" asp-action="Logout">
-                                    <i class="mdi mdi-logout me-2"></i> Signout
-                                </a>
-                                <div class="dropdown-divider"></div>
-                                <a class="dropdown-item" asp-area="" asp-controller="Order" asp-action="MyOrders">
-                                    <i class="mdi mdi-shopping fs-5 me-2"></i> My Orders
-                                </a>
-                            }
-                            else
-                            {
-                                <a class="dropdown-item" asp-area="" asp-controller="Auth" asp-action="Register">
-                                    <i class="mdi mdi-account-plus-outline me-2"></i> Register
-                                </a>
-                                <div class="dropdown-divider"></div>
-                                <a class="dropdown-item" asp-area="" asp-controller="Auth" asp-action="Login">
-                                    <i class="mdi mdi-login me-2"></i> Login
-                                </a>
-                            }
-                        </div>
-                    </li>
-                    <li class="nav-item d-none d-lg-block full-screen-link">
-                        <a class="nav-link">
-                            <i class="mdi mdi-fullscreen" id="fullscreen-button"></i>
-                        </a>
-                    </li>
-
-
-                    @* <li class="nav-item nav-logout d-none d-lg-block"> *@
-                    @* 	<a class="nav-link" href="#"> *@
-                    @* 		<i id="themeToggle" class="bi bi-moon-stars-fill"></i> *@
-                    @* 	</a> *@
-                    @* </li> *@
-                    
+                <ul class="nav flex-column gap-1">
+                    @foreach (var link in links)
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link @(current == link.Controller ? "active" : "")" aria-current="@(current == link.Controller ? "page" : null)"
+                               asp-area="Admin" asp-controller="@link.Controller" asp-action="Index"
+                               asp-route-status="@(link.Controller == "Booking" ? SharedData.Status.Approved : null)">
+                                <i class="bi @link.Icon" aria-hidden="true"></i> @link.Label
+                            </a>
+                        </li>
+                    }
                 </ul>
-                <button class="navbar-toggler navbar-toggler-right d-lg-none align-self-center" type="button" data-toggle="offcanvas">
-                    <span class="mdi mdi-menu"></span>
+                <ul class="nav flex-column gap-1 mt-auto pt-4">
+                    <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> View website</a></li>
+                    <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Auth" asp-action="Logout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</a></li>
+                </ul>
+            </div>
+        </aside>
+
+        <div style="min-width: 0">
+            <header class="v-topbar">
+                <button class="btn btn-quiet btn-icon d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#adminNav" aria-controls="adminNav" aria-label="Open menu">
+                    <i class="bi bi-list fs-4" aria-hidden="true"></i>
                 </button>
-            </div>
-        </nav>
-        <!-- partial -->
-
-        <div class="container-fluid page-body-wrapper">
-            <!-- partial:partials/_sidebar.html -->
-
-            <nav class="sidebar sidebar-offcanvas" id="sidebar">
-                <ul class="nav">
-                    <li class="nav-item nav-profile">
-                        <a href="#" class="nav-link">
-                            <div class="nav-profile-image">
-                                <img src="~/Uploads/Users/@currentAdmin!.ImageName" alt="profile">
-                                <span class="login-status online"></span>
-                                <!--change to offline or busy as needed-->
-                            </div>
-                            <div class="nav-profile-text d-flex flex-column">
-                                <span class="font-weight-bold mb-2">@currentAdmin.FullName</span>
-                                <span class="text-secondary text-small">Administrator</span>
-                            </div>
-                            <i class="mdi mdi-bookmark-check text-success nav-profile-badge"></i>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/Home/Index">
-                            <span class="menu-title">Website</span>
-                            <i class="mdi mdi-home menu-icon"></i>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/Admin/Home/Index">
-                            <span class="menu-title">Admin Management</span>
-                            <i class="mdi mdi-home menu-icon"></i>
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" data-bs-toggle="collapse" href="#page-layouts" aria-expanded="false" aria-controls="page-layouts">
-                            <span class="menu-title">Dashboard</span>
-                            <i class="menu-arrow"></i>
-                            <i class="mdi mdi-apps menu-icon"></i>
-                        </a>
-                        <div class="collapse" id="page-layouts">
-                            <ul class="nav flex-column sub-menu">
-                                <li class="nav-item"> <a class="nav-link" href="/Admin/User/Index">Users</a></li>
-                                <li class="nav-item"> <a class="nav-link" href="/Admin/Role/Index">Roles</a></li>
-                                <li class="nav-item"> <a class="nav-link" asp-area="Admin" asp-controller="Villa" asp-action="Index">Villas</a></li>
-                                <li class="nav-item"> <a class="nav-link" asp-area="Admin" asp-controller="VillaNumber" asp-action="Index">VillaNumbers</a></li>
-                                <li class="nav-item"> <a class="nav-link" asp-area="Admin" asp-controller="Amenity" asp-action="Index">Amenity</a></li>
-                                <li class="nav-item"> <a class="nav-link" asp-area="Admin" asp-controller="Booking" asp-action="Index" asp-route-status="@SharedData.Status.Approved">Booking</a></li>
-
-                            </ul>
-                        </div>
-                    </li>
-
-                </ul>
-            </nav>
-
-
-
-            <!-- partial -->
-            <div class="main-panel">
-                <div class="content-wrapper">
-                    <div class="page-header">
-                        <h3 class="page-title">
-                            <span class="page-title-icon bg-gradient-primary text-white me-2">
-                                <i class="mdi mdi-home"></i>
-                            </span> @(TempData[SharedData.MainTitle] ?? SharedData.MainTitle)
-                        </h3>
-                        <nav aria-label="breadcrumb">
-                            <ul class="breadcrumb">
-                                <li class="breadcrumb-item active" aria-current="page">
-                                    <span></span>Overview <i class="mdi mdi-alert-circle-outline icon-sm text-primary align-middle"></i>
-                                </li>
-                            </ul>
-                        </nav>
-                    </div>
-
-                    @RenderBody()
-
+                <div class="ms-auto d-flex align-items-center gap-2" style="min-width: 0">
+                    <button type="button" class="btn btn-quiet btn-icon" data-theme-toggle aria-label="Switch between light and dark theme"><i class="bi bi-circle-half" aria-hidden="true"></i></button>
+                    <img class="v-avatar" src="@Url.Content($"~/Uploads/Users/{photo}")" data-fallback="@Url.Content("~/Uploads/Users/x.png")" alt="" />
+                    <span class="fw-semibold text-truncate">@adminName</span>
                 </div>
-                <!-- content-wrapper ends -->
-                <!-- partial:partials/_footer.html -->
-                <footer class="footer">
-                    <div class="d-sm-flex justify-content-center justify-content-sm-between">
-                        <span class="text-muted text-center text-sm-left d-block d-sm-inline-block">Copyright © @DateTime.UtcNow.Year.ToString() <a href="https://github.com/mohammedabdelaleem" target="_blank">Eng Mohammed Abd-Elaleem</a>. All rights reserved.</span>
-                        <span class=" float-none float-sm-right d-block mt-1 mt-sm-0 text-center">Hand-crafted & made with <span class="my-heart">&#129505;</span></span>
-                    </div>
-                </footer>
-                <!-- partial -->
-            </div>
-            <!-- main-panel ends -->
+            </header>
+            <main id="main" class="v-admin-main">
+                <h1 class="v-page-title mb-3">@ViewData["Title"]</h1>
+                @RenderBody()
+            </main>
         </div>
-        <!-- page-body-wrapper ends -->
     </div>
-    
-    <!-- container-scroller -->
-    <!-- plugins:js -->
-    <script src="~/Admin/vendors/js/vendor.bundle.base.js"></script>
-    <!-- endinject -->
-    <!-- Plugin js for this page -->
-    <script src="~/Admin/vendors/chart.js/Chart.min.js"></script>
-    <script src="~/Admin/vendors/bootstrap-datepicker/bootstrap-datepicker.min.js"></script>
-    <!-- End plugin js for this page -->
-    <!-- inject:js -->
-    <script src="~/Admin/js/off-canvas.js"></script>
-    <script src="~/Admin/js/hoverable-collapse.js"></script>
-    <script src="~/Admin/js/misc.js"></script>
-    <script src="~/Admin/js/settings.js"></script>
-    <script src="~/Admin/js/todolist.js"></script>
-    <script src="~/Admin/js/jquery.cookie.js"></script>
-    <!-- endinject -->
-    @* my needed files *@
-    <script src="~/js/toastr.min.js"></script>
-    <partial name="_Toaster" />
-    <script src="~/js/sweetalert.js"></script>
 
-
-
-    <!-- Custom js for this page -->
-    <script src="~/Admin/js/dashboard.js"></script>
-
-    <script src="/js/Dashboard/apexcharts.js"></script>
-    <!-- End custom js for this page -->
-    @RenderSection("Scripts", false)
+    <partial name="~/Views/Shared/_Toasts.cshtml" />
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

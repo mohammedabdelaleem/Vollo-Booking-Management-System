@@ -1,0 +1,16 @@
+@{
+    var flashMessages = new List<object>();
+    if (TempData["success"] is string successMessage && successMessage.Length > 0)
+    {
+        flashMessages.Add(new { type = "success", text = successMessage });
+    }
+    if (TempData["error"] is string errorMessage && errorMessage.Length > 0)
+    {
+        flashMessages.Add(new { type = "error", text = errorMessage });
+    }
+}
+<div id="toasts" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite"></div>
+@if (flashMessages.Count > 0)
+{
+    <script type="application/json" id="flash-data">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(flashMessages))</script>
+}

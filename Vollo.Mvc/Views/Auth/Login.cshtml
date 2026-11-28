@@ -1,64 +1,34 @@
-﻿@model LoginRequestVm
+@model LoginRequestVm
+@{
+    ViewData["Title"] = "Sign in";
+}
 
-<!--section start-->
-<section class="login-page section-b-space py-5">
-    <div class="container">
-        <div class="row justify-content-center">
-
-            <!-- Login Section -->
-            <div class="col-lg-5 col-md-6 mb-4">
-                <div class="card shadow-lg border-0 rounded-3 bg-dark text-light">
-                    <div class="card-body p-5">
-                        <h3 class="text-center text-primary fw-bold mb-4">
-                            🔑 Login
-                        </h3>
-
-                        <form asp-controller="Auth" asp-action="Login" method="post" class="theme-form">
-                            <div asp-validation-summary="All" class="text-danger" role="alert"></div>
-
-                            <input name="returnUrl" value="@ViewBag.ReturnUrl" hidden />
-
-                            <!-- Email -->
-                            <div class="mb-3">
-                                <label asp-for="Email" class="form-label fw-semibold"></label>
-                                <input asp-for="Email" type="email" class="form-control form-control-lg bg-secondary text-light border-0 shadow-sm" placeholder="Enter your email" required />
-                                <span asp-validation-for="Email" class="text-danger small"></span>
-                            </div>
-
-                            <!-- Password -->
-                            <div class="mb-4">
-                                <label asp-for="Password" class="form-label fw-semibold"></label>
-                                <input asp-for="Password" type="password" class="form-control form-control-lg bg-secondary text-light border-0 shadow-sm" placeholder="Enter your password" required />
-                                <span asp-validation-for="Password" class="text-danger small"></span>
-                            </div>
-
-                            <div class="d-flex justify-content-between align-items-center">
-                                <button type="submit" class="btn btn-primary btn-lg w-50">Login</button>
-                                <a asp-controller="Auth" asp-action="VerifyEmail" class="text-decoration-none text-info ms-3">
-                                    Forgot Password?
-                                </a>
-                            </div>
-                        </form>
+<div class="container v-page">
+    <div class="v-card v-auth">
+        <div class="v-auth-photo" aria-hidden="true"></div>
+        <div class="v-auth-form">
+            <h1 class="v-page-title">Sign in</h1>
+            <p class="text-muted mb-4">Sign in to book a villa and see your bookings.</p>
+            <form asp-controller="Auth" asp-action="Login" method="post" data-busy-on-submit>
+                <div asp-validation-summary="All" class="v-errors" role="alert"></div>
+                <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label">Email</label>
+                    <input asp-for="Email" type="email" class="form-control" autocomplete="email" required />
+                </div>
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between">
+                        <label asp-for="Password" class="form-label">Password</label>
+                        <a asp-controller="Auth" asp-action="VerifyEmail">Forgot password?</a>
+                    </div>
+                    <div class="input-group">
+                        <input asp-for="Password" type="password" class="form-control" autocomplete="current-password" required />
+                        <button type="button" class="btn btn-quiet" data-toggle-password="Password" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
                     </div>
                 </div>
-            </div>
-
-            <!-- Register Section -->
-            <div class="col-lg-5 col-md-6">
-                <div class="card shadow-lg border-0 rounded-3 bg-secondary text-light">
-                    <div class="card-body p-5 text-center">
-                        <h3 class="fw-bold mb-3">🆕 New Customer</h3>
-                        <p class="opacity-75 mb-4">
-                            Sign up for a free account to enjoy full access. Registration is quick and easy.
-                        </p>
-                        <a asp-controller="Auth" asp-action="Register" class="btn btn-outline-light btn-lg px-4">
-                            Create an Account
-                        </a>
-                    </div>
-                </div>
-            </div>
-
+                <button type="submit" class="btn btn-primary btn-lg w-100">Sign in</button>
+            </form>
+            <p class="text-center mt-4 mb-0">New to Vollo? <a asp-controller="Auth" asp-action="Register" asp-route-returnUrl="@ViewBag.ReturnUrl" class="fw-semibold">Create an account</a></p>
         </div>
     </div>
-</section>
-<!--section ends-->
+</div>

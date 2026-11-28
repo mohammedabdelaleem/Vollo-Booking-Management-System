@@ -1,75 +1,42 @@
-﻿
 @model List<Amenity>
-
 @{
-	TempData[SharedData.MainTitle] = "Amenity Management";
+    ViewData["Title"] = "Amenities";
 }
 
-<table class="table table-hover">
+<div class="v-toolbar">
+    <p class="text-muted mb-0">@Model.Count @(Model.Count == 1 ? "amenity" : "amenities")</p>
+    <partial name="_Create" model='new AreaControllerActionVm { Area = "Admin", Controller = "Amenity", Action = "Edit" }' />
+</div>
 
-	<thead class="table-dark">
-		<tr>
-			<th>Id</th>
-			<th>Name</th>
-			<th>Villa Name</th>
-			<th>Actions</th>
-		</tr>
-	</thead>
-
-	<tbody>
-		@foreach (var item in Model)
-		{
-			<tr class="white-td " data-id="@item.Id">
-
-				<td>@item.Id</td>
-				<td>@item.Name	</td>
-				<td>@item.Villa?.Name</td>
-				<td>
-					<div class="">
-						<a asp-controller="Amenity" asp-action="Details" asp-route-id="@item.Id" asp-area=""
-						   class="btn btn-sm btn-outline-primary me-2">
-							<i class="bi bi-eye"></i>
-						</a>
-						<a asp-controller="Amenity" asp-action="Edit" asp-area="Admin" asp-route-id="@item.Id"
-						   class="btn btn-sm btn-outline-warning me-2">
-							<i class="bi bi-pencil-square"></i>
-						</a>
-
-
-						<button data-id="@item.Id" onclick="deleteItem(@item.Id	, 'Amenity')"
-								class="btn btn-danger btn-sm">
-							<i class="bi bi-trash"></i>
-						</button>
-
-					</div>
-				</td>
-			</tr>
-		}
-	</tbody>
-</table>
-
-<form id="deleteForm">
-	@Html.AntiForgeryToken()
-</form>
-
-@{
-	var addNewVm = new AreaControllerActionVm
-			{
-				Area = "Admin",
-				Controller = "Amenity",
-				Action = "Edit"
-			};
+@if (!Model.Any())
+{
+    <div class="v-empty"><i class="bi bi-stars" aria-hidden="true"></i><p class="mt-2 mb-0">No amenities yet. Add one to a villa.</p></div>
 }
-<partial name="_Create" model="@addNewVm" />
-
-
-@section Styles {
-
-	<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+else
+{
+    <div class="v-card v-table-card">
+        <table class="table table-hover v-table v-stack">
+            <thead><tr><th>Amenity</th><th>Villa</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr data-row>
+                        <td data-label="Amenity" class="fw-bold">@item.Name</td>
+                        <td data-label="Villa">@item.Villa?.Name</td>
+                        <td>
+                            <div class="v-actions">
+                                <a class="btn btn-sm btn-quiet" asp-area="" asp-controller="Amenity" asp-action="Details" asp-route-id="@item.Id"><i class="bi bi-eye" aria-hidden="true"></i> View</a>
+                                <a class="btn btn-sm btn-quiet" asp-area="Admin" asp-controller="Amenity" asp-action="Edit" asp-route-id="@item.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-delete="Amenity" data-id="@item.Id" data-name="@item.Name"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 }
 
 @section Scripts {
-	<script src="~/js/deleteitem.js"></script>
-
+    <partial name="_DeleteScripts" />
 }
-

@@ -1,186 +1,152 @@
-﻿@model Booking
+@model Booking
+@{
+    ViewData["Title"] = $"Booking #{Model.Id}";
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+    var isAdmin = User.IsInRole(DefaultRoles.Admin);
+    var flow = new[] { SharedData.Status.Pending, SharedData.Status.Approved, SharedData.Status.CheckedIn, SharedData.Status.Completed };
+    var flowLabels = new[] { "Pending", "Confirmed", "Checked in", "Completed" };
+    var step = Array.IndexOf(flow, Model.Status);
+    var assigningRoom = isAdmin && Model.Status == SharedData.Status.Approved;
+    var rooms = Model.VillaNumbers ?? [];
+    string Date(DateOnly d) => d.ToString("ddd, MMM d, yyyy", invariant);
+    string Moment(DateTime d) => d == default ? "Not yet" : d.ToString("MMM d, yyyy HH:mm", invariant);
+}
 
-<div class="p-4 mt-0 mt-lg-4">
-    <div class="row" style="border: 1px solid #aaa;">
+<div class="container v-page">
+    @if (isAdmin)
+    {
+        <a class="d-inline-flex align-items-center gap-2 mb-2" asp-area="Admin" asp-controller="Booking" asp-action="Index" asp-route-status="@SharedData.Status.Approved">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i> All bookings
+        </a>
+    }
+    else
+    {
+        <a class="d-inline-flex align-items-center gap-2 mb-2" asp-area="" asp-controller="Booking" asp-action="MyBookings">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i> My bookings
+        </a>
+    }
 
-        <div class="col-12 col-lg-6 p-4 2 mt-2 mt-md-0">
-            <div class="row p-1 " style="border-radius:20px; ">
-                <div class="col-6">
-                    <h3 class="text-success">Booking Details</h3>
-                </div>
-                <div class="col-6 text-end">
-                    @if (User.IsInRole(DefaultRoles.Admin))
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        <h1 class="v-page-title mb-0">Booking #@Model.Id</h1>
+        <partial name="_StatusPill" model="@Model.Status" />
+    </div>
+
+    @if (step >= 0)
+    {
+        <ol class="v-steps mb-4" aria-label="Booking progress">
+            @for (var i = 0; i < flow.Length; i++)
+            {
+                <li class="@(i <= step ? "done" : "")" aria-current="@(i == step ? "step" : null)">@flowLabels[i]</li>
+            }
+        </ol>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <section class="v-card v-card-pad mb-4">
+                <h2 class="h5 mb-3">Stay</h2>
+                <dl class="v-dl">
+                    <div><dt>Check-in</dt><dd>@Date(Model.CheckInDate)</dd></div>
+                    <div><dt>Check-out</dt><dd>@Date(Model.CheckOutDate)</dd></div>
+                    <div><dt>Nights</dt><dd>@Model.Nights</dd></div>
+                    <div><dt>Booked on</dt><dd>@Moment(Model.BookingDate)</dd></div>
+                    <div><dt>Arrived</dt><dd>@Moment(Model.ActualCheckInDate)</dd></div>
+                    <div><dt>Left</dt><dd>@Moment(Model.ActualCheckOutDate)</dd></div>
+                    @if (Model.VillaNumber != 0 && (Model.Status == SharedData.Status.CheckedIn || Model.Status == SharedData.Status.Completed))
                     {
-                        <a asp-area="@DefaultRoles.Admin" asp-controller="Booking" asp-action="Index" asp-route-status="@SharedData.Status.Approved"
-                           class="btn btn-secondary my-2">
-                            <i class="bi bi-arrow-left-circle"></i> Back to Bookings
-                        </a>
+                        <div><dt>Villa number</dt><dd>@Model.VillaNumber</dd></div>
                     }
-                    else
-                    {
-                        <a asp-area="" asp-controller="Booking" asp-action="MyBookings" asp-route-status="@SharedData.Status.Approved"
-                           class="btn btn-secondary my-2">
-                            <i class="bi bi-arrow-left-circle"></i> Back to Bookings
-                        </a>
-                    }
+                </dl>
+            </section>
 
-                </div>
-                <hr />
-                <partial name="_VillaDetail" model="Model.Villa" />
-                <hr />
-                <div class="text-end">
-                    <h4 class="text-danger font-weight-bold ">
-                        Booking Total :
-                        <span style="border-bottom:1px solid #ff6a00">
-                            @Model.TotalCost.ToString("c")
-                        </span>
-                    </h4>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-6 p-4 2 mt-4 mt-md-0" style="border-left:1px solid #aaa">
-            <form method="post">
+            <section class="v-card v-card-pad mb-4">
+                <h2 class="h5 mb-3">Guest</h2>
+                <dl class="v-dl">
+                    <div><dt>Name</dt><dd>@Model.Name</dd></div>
+                    <div><dt>Email</dt><dd>@Model.Email</dd></div>
+                    <div><dt>Phone</dt><dd>@Model.Phone</dd></div>
+                </dl>
+            </section>
 
-                <input asp-for="Id" hidden />
-                <input asp-for="VillaId" hidden />
-                <input asp-for="CheckInDate" hidden />
-                <input asp-for="CheckOutDate" hidden />
-                <input asp-for="Nights" hidden />
-                <input asp-for="PricePerNight" hidden />
-                <input asp-for="ActualCheckInDate" hidden />
-                <input asp-for="ActualCheckOutDate" hidden />
-                <input asp-for="Nights" hidden />
-                <input asp-for="Status" hidden />
-                <input asp-for="Nights" hidden />
-                <input asp-for="BookingDate" hidden />
-                <input asp-for="StripePaymentIntentId" hidden />
-                <input asp-for="StripeSessionId" hidden />
+            @if (isAdmin && Model.IsPaymentSuccessful)
+            {
+                <section class="v-card v-card-pad mb-4">
+                    <h2 class="h5 mb-3">Payment</h2>
+                    <dl class="v-dl">
+                        <div><dt>Paid on</dt><dd>@Moment(Model.PaymentDate)</dd></div>
+                        <div><dt>Stripe payment intent</dt><dd>@Model.StripePaymentIntentId</dd></div>
+                        <div><dt>Stripe session</dt><dd>@Model.StripeSessionId</dd></div>
+                    </dl>
+                </section>
+            }
 
+            @if (isAdmin && (Model.Status == SharedData.Status.Pending || Model.Status == SharedData.Status.Approved || Model.Status == SharedData.Status.CheckedIn))
+            {
+                <section class="v-card v-card-pad">
+                    <h2 class="h5 mb-3">Manage booking</h2>
+                    <form method="post">
+                        <input asp-for="Id" hidden />
+                        <input asp-for="VillaId" hidden />
 
-                <div class="row pt-1 mb-3 " style="border-radius:20px; ">
-                    <div class="col-6">
-                        <h3 class="text-success">Enter Booking Details</h3>
-                    </div>
-                    <div class="col-6">
-                        @if (User.IsInRole(DefaultRoles.Admin) && (Model.Status == SharedData.Status.Pending || Model.Status == SharedData.Status.Approved))
+                        @if (assigningRoom)
                         {
-                            <button type="submit" asp-area="" asp-controller="Booking" asp-action="Cancel" class="btn btn-sm btn-outline-danger form-control my-1"><i class="bi bi-x-circle"></i> &nbsp; Cancel Booking</button>
-                        }
-                    </div>
-                </div>
-                <div class="row">
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="Name" class="text-warning">Name</label>
-                        <input asp-for="Name" class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="Phone" class="text-warning">Phone</label>
-                        <input asp-for="Phone" class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="Email" class="text-warning">Email</label>
-                        <input asp-for="Email" class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="CheckInDate" class="text-warning">Check in Date</label>
-                        <input asp-for="CheckInDate" disabled class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="CheckOutDate" class="text-warning">Check Out Date</label>
-                        <input asp-for="CheckOutDate" disabled class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="Nights" class="text-warning">No. of nights</label>
-                        <input asp-for="Nights" disabled class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="Status" class="text-warning">Status</label>
-                        <input asp-for="Status" disabled class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="BookingDate" class="text-warning">Booking Date</label>
-                        <input asp-for="BookingDate" disabled class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="CheckInDate" class="text-warning">Check-in Date</label>
-                        <input asp-for="CheckInDate" disabled class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="ActualCheckInDate" class="text-warning">Actual Check-in Date</label>
-                        <input asp-for="ActualCheckInDate" disabled class="form-control" />
-                    </div>
-
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="CheckOutDate" class="text-warning">Check-out Date</label>
-                        <input asp-for="CheckOutDate" disabled class="form-control" />
-                    </div>
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="ActualCheckOutDate" class="text-warning">Actual Check-out Date</label>
-                        <input asp-for="ActualCheckOutDate" disabled class="form-control" />
-                    </div>
-
-                    @if (User.IsInRole(DefaultRoles.Admin) && Model.Status == SharedData.Status.Approved)
-                    {
-                        <div class="form-group pt-2 col-6 mb-3">
-                            <label asp-for="VillaNumber" class="text-warning"></label>
-                             <select asp-for="VillaNumber"  class="form-select" required>
-                                   @foreach (var item in Model.VillaNumbers)
-                                   {
-                                           <option value="@item.VillaNo">@item.VillaNo</option>
-                                   }
-                              </select>
-                        </div>
-                    } else {
-                        <input asp-for="VillaNumber" hidden />
-
-                          if ( Model.Status == SharedData.Status.CheckedIn || Model.Status == SharedData.Status.Completed)
-                          {
-                            <div class="form-group pt-2 col-6">
-                                <label asp-for="VillaNumber" class="text-warning"></label>
-                                <input asp-for="VillaNumber" disabled class="form-control" />
+                            <div class="mb-3">
+                                <label asp-for="VillaNumber" class="form-label">Villa number to assign</label>
+                                <select asp-for="VillaNumber" class="form-select" disabled="@(!rooms.Any())">
+                                    @foreach (var room in rooms)
+                                    {
+                                        <option value="@room.VillaNo">@room.VillaNo</option>
+                                    }
+                                </select>
+                                @if (!rooms.Any())
+                                {
+                                    <span class="text-danger">No villa numbers are free. Check out another guest or add a villa number first.</span>
+                                }
                             </div>
-                          }
-                    }
-
-                    @if (User.IsInRole(DefaultRoles.Admin) && Model.IsPaymentSuccessful)
-                    {
-
-                        <div class="form-group pt-2 col-6">
-                            <label asp-for="StripePaymentIntentId" class="text-warning">Stripe PaymentIntent Id</label>
-                            <input asp-for="StripePaymentIntentId" disabled class="form-control" />
-                        </div>
-
-                        <div class="form-group pt-2 col-6">
-                            <label asp-for="StripeSessionId" class="text-warning">Stripe Session Id</label>
-                            <input asp-for="StripeSessionId" disabled class="form-control" />
-                        </div>
-
-                        <div class="form-group pt-2 col-6">
-                            <label asp-for="PaymentDate" class="text-warning">Payment Date</label>
-                            <input asp-for="PaymentDate" disabled class="form-control" />
-                        </div>
-                    }
-
-                    <div class="form-group pt-2 col-6">
-                        <label asp-for="Status" class="text-warning"></label>
-                        <input asp-for="Status" disabled class="form-control" />
-                    </div>
-                </div>
-
-                @if (User.IsInRole(DefaultRoles.Admin))
-                {
-                    <div class="form-group pt-2 pt-md-4">
-                        @if (Model.Status == SharedData.Status.Approved)
-                        {
-                            <button type="submit" asp-area="" asp-controller="Booking" asp-action="CheckIn" class="btn btn-warning form-control my-1"><i class="bi bi-check2-square"></i> &nbsp; Check In</button>
                         }
-                        else if (Model.Status == SharedData.Status.CheckedIn)
+                        else
                         {
-                            <button type="submit" asp-area="" asp-controller="Booking" asp-action="CheckOut" class="btn btn-success form-control my-1"><i class="bi bi-clipboard2-check"></i> &nbsp; Check Out / Complete Booking</button>
+                            <input asp-for="VillaNumber" hidden />
                         }
-                    </div>
-                }
-            </form>
+
+                        <div class="d-flex flex-column flex-sm-row gap-2">
+                            @if (Model.Status == SharedData.Status.Approved)
+                            {
+                                <button type="submit" asp-area="" asp-controller="Booking" asp-action="CheckIn" class="btn btn-primary flex-fill" disabled="@(!rooms.Any())">
+                                    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Check in guest
+                                </button>
+                            }
+                            else if (Model.Status == SharedData.Status.CheckedIn)
+                            {
+                                <button type="submit" asp-area="" asp-controller="Booking" asp-action="CheckOut" class="btn btn-primary flex-fill">
+                                    <i class="bi bi-clipboard2-check" aria-hidden="true"></i> Check out and complete
+                                </button>
+                            }
+                            @if (Model.Status != SharedData.Status.CheckedIn)
+                            {
+                                <button type="submit" asp-area="" asp-controller="Booking" asp-action="Cancel" class="btn btn-outline-danger flex-fill"
+                                        data-confirm="Cancel booking #@Model.Id?" data-confirm-text="Cancel booking">
+                                    <i class="bi bi-x-circle" aria-hidden="true"></i> Cancel booking
+                                </button>
+                            }
+                        </div>
+                    </form>
+                </section>
+            }
+        </div>
+
+        <div class="col-lg-5">
+            <aside class="v-card v-card-pad v-sticky">
+                <h2 class="h4">@Model.Villa.Name</h2>
+                <partial name="_VillaDetail" model="Model.Villa" />
+                <dl class="v-lines border-top mt-3">
+                    <div class="v-total"><dt class="fw-bold text-body">Booking total</dt><dd>@Model.TotalCost.ToString("C")</dd></div>
+                </dl>
+            </aside>
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/lib/sweetalert2/sweetalert2.all.min.js"></script>
+}

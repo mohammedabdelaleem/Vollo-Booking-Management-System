@@ -2,19 +2,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Vollo.Mvc.Controllers
 {
-  public class HomeController(IUnitOfWork unitOfWork, IConfiguration configuration) : Controller
+  public class HomeController(IUnitOfWork unitOfWork) : Controller
   {
     private readonly IUnitOfWork _unitOfWork = unitOfWork;
-    private readonly IConfiguration _configuration = configuration;
 
-    [HttpGet]
-    public IActionResult Test()
-    {
-      //return Json(_configuration.GetSection("StripeKeys:SecretKey").Value);
-      //return Json(_configuration["StripeKeys:SecretKey"]);
-      return Json(new { key = "_configuration.GetValue<string>(\"StripeKeys:SecretKey\")", value = _configuration.GetValue<string>("StripeKeys:SecretKey") });
-
-    }
     public async Task<IActionResult> Index(CancellationToken cancellationToken = default)
     {
       HomeVm homeVm = new()
@@ -91,6 +82,9 @@ namespace Vollo.Mvc.Controllers
 
 
     public IActionResult NotFound() => View();
+
+    // Target of app.UseExceptionHandler("/Home/Error") in production
+    public IActionResult Error() => View();
 
   }
 }

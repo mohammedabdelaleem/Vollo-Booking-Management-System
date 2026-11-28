@@ -1,0 +1,5 @@
+@model string
+@{
+    var label = Model switch { "CheckedIn" => "Checked in", "Approved" => "Confirmed", _ => Model ?? "Unknown" };
+}
+<span class="v-pill v-status-@(Model?.ToLowerInvariant())">@label</span>
