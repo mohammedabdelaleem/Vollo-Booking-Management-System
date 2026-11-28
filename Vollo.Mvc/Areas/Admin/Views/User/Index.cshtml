@@ -1,78 +1,74 @@
-﻿@model List<UserRolesVm>
-
-	@{
-	TempData[SharedData.MainTitle] = "User Management";
+@model List<UserRolesVm>
+@{
+    ViewData["Title"] = "Users";
 }
 
-<table class="table table-hover">
+<p class="text-muted">Select a role to add it to a user or remove it. Your own account is not listed.</p>
 
-	<thead class="table-dark">
-		<tr>
-			<th>Image</th>
-			<th>Id</th>
-			<th>Name</th>
-			<th>Phone</th>
-			<th>Roles</th>
-			<th>Actions</th>
-		</tr>
-	</thead>
-
-	<tbody>
-		@foreach(var item in Model)
-		{
-			<tr class="white-td " data-id="@item.User.Id">
-				<td>
-					
-					<img src="~/Uploads/Users/@item.User.ImageName" />
-				</td>
-					<td>@item.User.Id</td>
-					<td>@item.User.UserName</td>
-					<td>@item.User.PhoneNumber</td>
-					<td>
-						@foreach (var role in ViewBag.AllRoles)
-					{
-							@if (item.UserRoles.Contains(role.ToString()))
-						{
-								<a class ="btn btn-primary" asp-action="UpdateUserRole" asp-route-UserId="@item.User.Id" asp-route-RoleName="@role">@role</a>
-						}
-						else
-						{
-								<a class="btn btn-outline-primary" asp-action="UpdateUserRole" asp-route-UserId="@item.User.Id" asp-route-RoleName="@role">@role</a>
-							}
-						}
-					</td>
-
-					<td >
-						<a class="btn @(item.User.LockoutEnd != null && item.User.LockoutEnd > DateTime.UtcNow ? "btn-danger" : "btn-success")"
-						   asp-action="LockUnlock"
-						   asp-controller="User"
-						   asp-route-id="@item.User.Id">
-							<i class="fas @(item.User.LockoutEnd != null && item.User.LockoutEnd > DateTime.UtcNow ? "fa-lock" : "fa-lock-open")"></i>
-						</a>
-
-					<a class="btn btn-danger"
-					   onclick="deleteItem('@item.User.Id', 'User')">
-						<i class="bi bi-trash"></i> Delete
-					</a>
-
-					</td>
-				</tr>
-		}
-	</tbody>
-</table>
-
-<form id="deleteForm">
-	@Html.AntiForgeryToken()
-</form>
-
-@section Styles {
-
-	<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
-	
+@if (!Model.Any())
+{
+    <div class="v-empty"><i class="bi bi-people" aria-hidden="true"></i><p class="mt-2 mb-0">There are no other users yet.</p></div>
+}
+else
+{
+    <div class="v-card v-table-card">
+        <table class="table table-hover v-table v-stack">
+            <thead><tr><th>User</th><th>Phone</th><th>Roles</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    var locked = item.User.LockoutEnd != null && item.User.LockoutEnd > DateTimeOffset.UtcNow;
+                    var displayName = string.IsNullOrWhiteSpace(item.User.FullName) ? item.User.UserName : item.User.FullName;
+                    <tr data-row>
+                        <td data-label="User">
+                            <div class="d-flex align-items-center gap-2 text-start">
+                                <img class="v-avatar" alt="" loading="lazy"
+                                     src="@Url.Content($"~/Uploads/Users/{(string.IsNullOrEmpty(item.User.ImageName) ? "x.png" : item.User.ImageName)}")"
+                                     data-fallback="@Url.Content("~/Uploads/Users/x.png")" />
+                                <div style="min-width: 0">
+                                    <div class="fw-bold">@displayName</div>
+                                    <div class="text-muted small text-break">@item.User.Email</div>
+                                    @if (locked)
+                                    {
+                                        <span class="v-pill v-pill-no">Locked</span>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                        <td data-label="Phone">@item.User.PhoneNumber</td>
+                        <td data-label="Roles">
+                            <div class="d-flex flex-wrap gap-1 justify-content-end justify-content-md-start">
+                                @foreach (var role in ViewBag.AllRoles)
+                                {
+                                    string roleName = role.ToString();
+                                    var has = item.UserRoles.Contains(roleName);
+                                    <a class="btn btn-sm @(has ? "btn-primary" : "btn-quiet")" asp-area="Admin" asp-controller="User" asp-action="UpdateUserRole"
+                                       asp-route-UserId="@item.User.Id" asp-route-RoleName="@roleName"
+                                       aria-label="@(has ? "Remove" : "Add") role @roleName @(has ? "from" : "to") @displayName">
+                                        @if (has)
+                                        {
+                                            <i class="bi bi-check-lg" aria-hidden="true"></i>
+                                        }
+                                        @roleName
+                                    </a>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <div class="v-actions">
+                                <a class="btn btn-sm btn-quiet" asp-area="Admin" asp-controller="User" asp-action="LockUnlock" asp-route-id="@item.User.Id">
+                                    <i class="bi @(locked ? "bi-unlock" : "bi-lock")" aria-hidden="true"></i> @(locked ? "Unlock" : "Lock")
+                                </a>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-delete="User" data-id="@item.User.Id" data-name="@displayName"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 }
 
 @section Scripts {
-	<script src="~/js/deleteitem.js"></script>
-
+    <partial name="_DeleteScripts" />
 }
-

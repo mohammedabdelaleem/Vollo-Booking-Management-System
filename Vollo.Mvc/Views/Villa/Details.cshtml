@@ -1,89 +1,58 @@
-﻿@model Villa
-
+@model Villa
 @{
-    ViewData["Title"] = "Villa Details";
+    ViewData["Title"] = Model.Name;
+    var isAdmin = User.IsInRole(DefaultRoles.Admin);
 }
 
-<div class="card shadow-sm rounded mt-4">
-    <div class="row g-0">
+<div class="container v-page">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-area="" asp-controller="Home" asp-action="Index">Villas</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@Model.Name</li>
+        </ol>
+    </nav>
+    <h1 class="v-page-title mb-3">@Model.Name</h1>
 
-        <!-- IMAGE SECTION -->
-        <div class="col-md-4 d-flex align-items-center justify-content-center p-3">
-            <img src="@(Url.Content(Model.ImageUrl != null
-                ? $"~/Uploads/Villa/{Model.ImageUrl}"
-                : "~/Uploads/Villa/x.png"))"
-                 alt="@Model.Name"
-                 class="img-fluid rounded"
-                 style="max-width:100%; max-height:320px; object-fit:cover;" />
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <img class="v-cover mb-4" alt="@Model.Name"
+                 src="@Url.Content($"~/Uploads/Villa/{(string.IsNullOrEmpty(Model.ImageUrl) ? "x.png" : Model.ImageUrl)}")"
+                 data-fallback="@Url.Content("~/Uploads/Images/x.png")" />
+            <h2 class="h4">About this villa</h2>
+            <div class="v-rich">@Html.Raw(Model.Description)</div>
         </div>
-
-        <!-- DETAILS SECTION -->
-        <div class="col-md-8">
-            <div class="card-body">
-
-                <h2 class="card-title mb-1">@Model.Name</h2>
-
-                <p class="text-muted mb-3">
-                    @Html.Raw(Model.Description)
-                </p>
-
-                <dl class="row">
-                    <dt class="col-sm-4">Location</dt>
-                    <dd class="col-sm-8">@Model.Location</dd>
-
-                    <dt class="col-sm-4">Price Per Night</dt>
-                    <dd class="col-sm-8">@Model.PricePerNight.ToString("C")</dd>
-
-                    <dt class="col-sm-4">Occupancy</dt>
-                    <dd class="col-sm-8">@Model.Occupancy people</dd>
-
-                    <dt class="col-sm-4">Square Feet</dt>
-                    <dd class="col-sm-8">@Model.Sqft sqft</dd>
+        <div class="col-lg-4">
+            <aside class="v-card v-card-pad v-sticky">
+                <p class="v-price">@Model.PricePerNight.ToString("C0") <small>per night</small></p>
+                <dl class="v-lines mb-3">
+                    <div><dt>Location</dt><dd>@(Model.Location ?? "Not listed")</dd></div>
+                    <div><dt>Guests</dt><dd>Up to @Model.Occupancy</dd></div>
+                    <div><dt>Size</dt><dd>@Model.Sqft.ToString("N0") sq ft</dd></div>
                 </dl>
-
-                <!-- AUDIT INFO (ADMIN ONLY) -->
-                @if (User.IsInRole("Admin"))
-                {
-                    <hr />
-                    <h5 class="mb-3">Audit Information</h5>
-                    <dl class="row">
-                        <dt class="col-sm-4">Created By</dt>
-                        <dd class="col-sm-8">@(Model.CreatedBy ?? "N/A")</dd>
-
-                        <dt class="col-sm-4">Created Date</dt>
-                        <dd class="col-sm-8">
-                            @(Model.CreatedDate != default
-                                ? Model.CreatedDate.ToString("yyyy-MM-dd HH:mm")
-                                : "N/A")
-                        </dd>
-
-                        <dt class="col-sm-4">Updated By</dt>
-                        <dd class="col-sm-8">@(Model.UpdatedBy ?? "N/A")</dd>
-
-                        <dt class="col-sm-4">Updated Date</dt>
-                        <dd class="col-sm-8">
-                            @(Model.UpdatedDate?.ToString("yyyy-MM-dd HH:mm") ?? "N/A")
-                        </dd>
-                    </dl>
-                }
-
-                <hr />
-
-                <!-- BUTTONS -->
-                @if (User.IsInRole("Admin"))
-                {
-                    <div class="d-flex gap-2">
-                        <a asp-action="Index" asp-area="Admin" class="btn btn-outline-secondary">← Back</a>
-                        <a asp-action="Edit" asp-area="Admin" asp-route-id="@Model.Id" class="btn btn-primary">Edit</a>
-                        <a asp-action="Delete" asp-area="Admin" asp-route-id="@Model.Id" class="btn btn-danger">Delete</a>
-                    </div>
-                }
-                else
-                {
-                    <a asp-action="Index" asp-controller="Home" class="btn btn-outline-secondary">← Home</a>
-                }
-
-            </div>
+                <a class="btn btn-primary btn-lg w-100" asp-area="" asp-controller="Home" asp-action="Index">Check dates</a>
+                <a class="btn btn-quiet w-100 mt-2" asp-area="" asp-controller="Villa" asp-action="GenerateVillaViewAsPdf" asp-route-id="@Model.Id">
+                    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Download PDF
+                </a>
+            </aside>
         </div>
     </div>
+
+    @if (isAdmin)
+    {
+        <section class="v-card v-card-pad mt-4">
+            <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+                <h2 class="h5 mb-0">Record history (admins only)</h2>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-sm btn-quiet" asp-area="Admin" asp-controller="Villa" asp-action="Index">All villas</a>
+                    <a class="btn btn-sm btn-primary" asp-area="Admin" asp-controller="Villa" asp-action="Edit" asp-route-id="@Model.Id">Edit villa</a>
+                </div>
+            </div>
+            <dl class="v-dl">
+                <div><dt>Created by</dt><dd>@(Model.CreatedBy ?? "Unknown")</dd></div>
+                <div><dt>Created on</dt><dd>@(Model.CreatedDate != default ? Model.CreatedDate.ToString("MMM d, yyyy HH:mm") : "Unknown")</dd></div>
+                <div><dt>Updated by</dt><dd>@(Model.UpdatedBy ?? "Never updated")</dd></div>
+                <div><dt>Updated on</dt><dd>@(Model.UpdatedDate?.ToString("MMM d, yyyy HH:mm") ?? "Never updated")</dd></div>
+            </dl>
+        </section>
+    }
 </div>

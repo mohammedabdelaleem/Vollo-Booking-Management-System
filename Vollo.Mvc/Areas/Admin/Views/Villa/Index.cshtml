@@ -1,81 +1,45 @@
-﻿@model List<Villa>
-
-
-    @{
-    TempData[SharedData.MainTitle] = "Villa Management";
+@model List<Villa>
+@{
+    ViewData["Title"] = "Villas";
+    string PlainText(string? html) =>
+        System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(html ?? "", "<[^>]+>", " "));
 }
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2 class="mb-0">🎬 Villas List</h2>
-    </div>
+<div class="v-toolbar">
+    <p class="text-muted mb-0">@Model.Count @(Model.Count == 1 ? "villa" : "villas")</p>
+    <partial name="_Create" model='new AreaControllerActionVm { Area = "Admin", Controller = "Villa", Action = "Edit" }' />
+</div>
 
-    @if (Model != null && Model.Any())
+@if (!Model.Any())
+{
+    <div class="v-empty"><i class="bi bi-house" aria-hidden="true"></i><p class="mt-2 mb-0">No villas yet. Add your first one.</p></div>
+}
+
+<div class="v-villas">
+    @foreach (var item in Model)
     {
-        <div class="row g-4">
-            @foreach (var item in Model)
-            {
-                <div class="col-12 col-sm-6 col-md-4 col-lg-3">
-                    <div class="card h-100 shadow-sm border-0">
-                        <img src="/Uploads/Villa/@item.ImageUrl"
-                             alt="@item.Name"
-                             class="card-img-top"
-                             style="height:200px; object-fit:cover;" />
-
-                        <div class="card-body d-flex flex-column">
-                            <h5 class="card-title text-primary">@item.Name</h5>
-                            <p class="card-text text-muted">
-                                <i class="bi bi-geo-alt"></i> @item.Location
-                            </p>
-                            <p class="card-text small">@Html.Raw(item.Description)</p>
-
-                            <div class="mt-auto text-center">
-                                <a asp-controller="Villa" asp-action="Details" asp-route-id="@item.Id" asp-area=""
-                                   class="btn btn-sm btn-outline-primary me-2">
-                                    <i class="bi bi-eye"></i>
-                                </a>
-                                <a asp-controller="Villa" asp-action="Edit" asp-area="Admin" asp-route-id="@item.Id"
-                                   class="btn btn-sm btn-outline-warning me-2">
-                                    <i class="bi bi-pencil-square"></i>
-                                </a>
-
-
-                                <button data-id="@item.Id" onclick="deleteItem2(@item.Id, 'Villa')"
-                                        class="btn btn-danger btn-sm">
-                                    <i class="bi bi-trash"></i>
-                                </button>
-
-                            </div>
-                        </div>
-                    </div>
+        <article class="v-card v-villa" data-row>
+            <div class="v-villa-media">
+                <img src="@Url.Content($"~/Uploads/Villa/{(string.IsNullOrEmpty(item.ImageUrl) ? "x.png" : item.ImageUrl)}")"
+                     data-fallback="@Url.Content("~/Uploads/Images/x.png")" alt="@item.Name" loading="lazy" />
+            </div>
+            <div class="v-villa-body">
+                <h2 class="h5 mb-0">@item.Name</h2>
+                <ul class="v-facts">
+                    <li><i class="bi bi-geo-alt" aria-hidden="true"></i>@(item.Location ?? "No location")</li>
+                    <li><i class="bi bi-cash" aria-hidden="true"></i>@item.PricePerNight.ToString("C0") per night</li>
+                </ul>
+                <p class="v-clamp">@PlainText(item.Description)</p>
+                <div class="v-villa-foot v-actions">
+                    <a class="btn btn-sm btn-quiet" asp-area="" asp-controller="Villa" asp-action="Details" asp-route-id="@item.Id"><i class="bi bi-eye" aria-hidden="true"></i> View</a>
+                    <a class="btn btn-sm btn-quiet" asp-area="Admin" asp-controller="Villa" asp-action="Edit" asp-route-id="@item.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete="Villa" data-id="@item.Id" data-name="@item.Name"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button>
                 </div>
-            }
-        </div>
-    }
-    else
-    {
-        <div class="text-center text-muted py-5">
-            <i class="bi bi-emoji-frown fs-1"></i>
-            <p class="mt-2">No Villas found.</p>
-        </div>
+            </div>
+        </article>
     }
 </div>
 
-<form id="deleteForm">
-    @Html.AntiForgeryToken()
-</form>
-
-@{
-    var addNewVm = new AreaControllerActionVm
-            {
-                Area = "Admin",
-                Controller = "Villa",
-                Action = "Edit"
-            };
-}
-<partial name="_Create" model="@addNewVm" />
-
-
 @section Scripts {
-    <script src="~/js/deleteitem.js"></script>
+    <partial name="_DeleteScripts" />
 }

@@ -1,14 +1,19 @@
-﻿@model int
+@model int
+@{
+    ViewData["Title"] = "Booking confirmed";
+}
 
-<div class="container  pt-4">
-    <div class="col-12 text-center">
-        <h1 class="text-success text-center">Your Vacation is Confirmed!</h1>
-        Your Order Number is : @Model <br />
-        <p>You can view all order details in Manage Order Section.</p>
-        <img src="~/uploads/images/orderConfirmed.jpg" style="border-radius:20px" width="65%" />
+<div class="container v-page">
+    <div class="v-card overflow-hidden mx-auto" style="max-width: 44rem">
+        <img src="~/images/confirmed.webp" alt="Resort pool surrounded by palm trees" width="1400" height="933" class="w-100" style="max-height: 20rem; object-fit: cover" />
+        <div class="v-state">
+            <h1 class="v-page-title">Your booking is confirmed</h1>
+            <p class="mb-1">Booking number <strong>#@Model</strong></p>
+            <p class="text-muted">Pack your bags. You'll find the full details under My bookings.</p>
+            <div class="d-flex flex-column flex-sm-row justify-content-center gap-2">
+                <a class="btn btn-primary" asp-area="" asp-controller="Booking" asp-action="Details" asp-route-id="@Model">View booking</a>
+                <a class="btn btn-quiet" asp-area="" asp-controller="Booking" asp-action="MyBookings">All my bookings</a>
+            </div>
+        </div>
     </div>
-    <div class="col-12 text-center text-warning">
-        <p class="pt-1">Pack your bags! You are one step closer to an amazing vacation!</p>
-    </div>
-
-</div> 
+</div>
