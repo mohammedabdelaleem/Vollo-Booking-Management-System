@@ -58,7 +58,9 @@
                     <img id="photoPreview" src="~/Uploads/Users/x.png" alt="" class="v-avatar" style="width: 4rem; height: 4rem" />
                     <div class="flex-grow-1" style="min-width: 0">
                         <label for="imageUpload" class="form-label">Profile photo (optional)</label>
-                        <input type="file" name="file" id="imageUpload" class="form-control" accept=".jpg,.jpeg,.png,.gif" data-preview="photoPreview" />
+                        <input type="file" name="file" id="imageUpload" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp" data-preview="photoPreview" />
+                        @* "accept" only filters the file picker. The real check is on the server. #LEARN-03 *@
+                        <div class="form-text">JPG, PNG, GIF or WebP, up to 5 MB.</div>
                     </div>
                 </div>
 
