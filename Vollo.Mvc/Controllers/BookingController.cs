@@ -61,6 +61,16 @@ public class BookingController(IUnitOfWork unitOfWork,
 
     var villa = await _unitOfWork.Villa.GetAsync(x => x.Id == villaId, include: q => q.Include(x => x.Amenities), cancellationToken: cancellationToken);
 
+    // SECURITY - Query string values (?villaId=..&nights=..) are user input too. #LEARN-02
+    if (villa is null)
+      return NotFound();
+
+    if (!IsValidStay(checkInDate, nights))
+    {
+      TempData["error"] = "Please choose your dates again.";
+      return RedirectToAction("Index", "Home");
+    }
+
     Booking booking = new()
     {
       VillaId = villaId,
@@ -85,15 +95,42 @@ public class BookingController(IUnitOfWork unitOfWork,
 
   [HttpPost]
   public async Task<IActionResult> FinalizeBooking(
-      Booking booking,
+      BookingRequestVm request,
       CancellationToken cancellationToken = default)
   {
-    booking.BookingDate = DateTime.UtcNow;
-    booking.Status = SharedData.Status.Pending;
+    // SECURITY - Re-check everything on the server. The browser's checks can be skipped. #LEARN-02
+    if (!ModelState.IsValid || !IsValidStay(request.CheckInDate, request.Nights))
+    {
+      TempData["error"] = "Please check your details and dates, then try again.";
+      return RedirectToAction("Index", "Home");
+    }
+
+    // The price comes from OUR database, never from the request. #LEARN-02
+    var villa = await _unitOfWork.Villa.GetAsync(x => x.Id == request.VillaId, cancellationToken: cancellationToken);
+    if (villa is null)
+      return NotFound();
+
+    // SECURITY - Build the entity ourselves. Only five values are copied from the guest.
+    // The owner comes from the login cookie, and money, status and the check-out date are
+    // calculated here. Id stays 0, so a request can't overwrite an existing booking. #LEARN-02
+    Booking booking = new()
+    {
+      VillaId = villa.Id,
+      CheckInDate = request.CheckInDate,
+      Nights = request.Nights,
+      CheckOutDate = request.CheckInDate.AddDays(request.Nights),
+      Name = request.Name,
+      Email = request.Email,
+      Phone = request.Phone,
+      UserId = User.GetUserId()!,
+      PricePerNight = villa.PricePerNight,
+      TotalCost = villa.PricePerNight * request.Nights,
+      BookingDate = DateTime.UtcNow,
+      Status = SharedData.Status.Pending
+    };
 
     using var transaction = await _unitOfWork.DbContext.Database.BeginTransactionAsync(cancellationToken);
 
-    var villa = await _unitOfWork.Villa.GetAsync(x => x.Id == booking.VillaId, cancellationToken: cancellationToken);
     var villaRooms = await _unitOfWork.VillaNumber.GetAllAsync(x => x.VillaId == villa.Id, cancellationToken: cancellationToken);
     var bookedVillas = await _unitOfWork.Booking.GetAllAsync(
         x => x.Status == SharedData.Status.CheckedIn || x.Status == SharedData.Status.Approved,
@@ -110,7 +147,7 @@ public class BookingController(IUnitOfWork unitOfWork,
       {
         villaId = villa.Id,
         nights = booking.Nights,
-        checkInDate = booking.CheckInDate
+        checkInDate = booking.CheckInDate.ToString("yyyy-MM-dd")
       });
     }
 
@@ -133,6 +170,8 @@ public class BookingController(IUnitOfWork unitOfWork,
             {
                 PriceData = new SessionLineItemPriceDataOptions
                 {
+                    // Stripe counts in cents. TotalCost was calculated above from the
+                    // database price, so the guest can't change what they are charged. #LEARN-02
                     UnitAmount = (long)(booking.TotalCost * 100),
                     Currency = "usd",
                     ProductData = new SessionLineItemPriceDataProductDataOptions
@@ -145,7 +184,7 @@ public class BookingController(IUnitOfWork unitOfWork,
         },
       Mode = "payment",
       SuccessUrl = domain + $"Booking/BookingConfirmation?bookingId={booking.Id}",
-      CancelUrl = domain + $"Booking/FinalizeBooking?villaId={booking.VillaId}&nights={booking.Nights}&checkInDate={booking.CheckInDate}"
+      CancelUrl = domain + $"Booking/FinalizeBooking?villaId={booking.VillaId}&nights={booking.Nights}&checkInDate={booking.CheckInDate:yyyy-MM-dd}"
     };
 
     var service = new SessionService();
@@ -186,6 +225,14 @@ public class BookingController(IUnitOfWork unitOfWork,
 
 
   
+  // One shared rule for both the GET and POST actions, so they can't drift apart. #LEARN-02
+  // The latest date matters too: AddDays on 31 Dec 9999 throws an exception. #LEARN-02
+  private static bool IsValidStay(DateOnly checkInDate, int nights) =>
+      checkInDate >= DateOnly.FromDateTime(DateTime.Today) &&
+      checkInDate <= DateOnly.FromDateTime(DateTime.Today).AddYears(2) &&
+      nights is >= 1 and <= BookingRequestVm.MaxNights;
+
+
   public async Task<List<int>> AssignAvailableVillaNumberByVilla(int villaId, CancellationToken cancellationToken = default)
   {
 
