@@ -42,23 +42,31 @@ else
                                 {
                                     string roleName = role.ToString();
                                     var has = item.UserRoles.Contains(roleName);
-                                    <a class="btn btn-sm @(has ? "btn-primary" : "btn-quiet")" asp-area="Admin" asp-controller="User" asp-action="UpdateUserRole"
-                                       asp-route-UserId="@item.User.Id" asp-route-RoleName="@roleName"
-                                       aria-label="@(has ? "Remove" : "Add") role @roleName @(has ? "from" : "to") @displayName">
-                                        @if (has)
-                                        {
-                                            <i class="bi bi-check-lg" aria-hidden="true"></i>
-                                        }
-                                        @roleName
-                                    </a>
+                                    @* A form with method="post" instead of a link. The form tag helper
+                                       adds the hidden anti-forgery token automatically. #LEARN-05 *@
+                                    <form class="m-0" method="post" asp-area="Admin" asp-controller="User" asp-action="UpdateUserRole">
+                                        <input type="hidden" name="UserId" value="@item.User.Id" />
+                                        <input type="hidden" name="RoleName" value="@roleName" />
+                                        <button type="submit" class="btn btn-sm @(has ? "btn-primary" : "btn-quiet")"
+                                                aria-label="@(has ? "Remove" : "Add") role @roleName @(has ? "from" : "to") @displayName">
+                                            @if (has)
+                                            {
+                                                <i class="bi bi-check-lg" aria-hidden="true"></i>
+                                            }
+                                            @roleName
+                                        </button>
+                                    </form>
                                 }
                             </div>
                         </td>
                         <td>
                             <div class="v-actions">
-                                <a class="btn btn-sm btn-quiet" asp-area="Admin" asp-controller="User" asp-action="LockUnlock" asp-route-id="@item.User.Id">
-                                    <i class="bi @(locked ? "bi-unlock" : "bi-lock")" aria-hidden="true"></i> @(locked ? "Unlock" : "Lock")
-                                </a>
+                                @* Lock and unlock change data, so they are sent as a POST form. #LEARN-05 *@
+                                <form method="post" asp-area="Admin" asp-controller="User" asp-action="LockUnlock" asp-route-id="@item.User.Id">
+                                    <button type="submit" class="btn btn-sm btn-quiet">
+                                        <i class="bi @(locked ? "bi-unlock" : "bi-lock")" aria-hidden="true"></i> @(locked ? "Unlock" : "Lock")
+                                    </button>
+                                </form>
                                 <button type="button" class="btn btn-sm btn-outline-danger" data-delete="User" data-id="@item.User.Id" data-name="@displayName"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button>
                             </div>
                         </td>
