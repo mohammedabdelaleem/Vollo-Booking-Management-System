@@ -225,6 +225,9 @@ public class AuthController
 	}
 
 
+	// Signing out changes state too. As a GET, any site could sign your users out just by
+	// redirecting them here, so it needs a POST with the token. #LEARN-05
+	[HttpPost]
 	public async Task<IActionResult> Logout()
 	{
 		await _signInManager.SignOutAsync();
