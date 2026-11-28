@@ -48,7 +48,12 @@
                 </ul>
                 <ul class="nav flex-column gap-1 mt-auto pt-4">
                     <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> View website</a></li>
-                    <li class="nav-item"><a class="nav-link" asp-area="" asp-controller="Auth" asp-action="Logout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</a></li>
+                    <li class="nav-item">
+                        @* Sign out is a POST form, not a link. #LEARN-05 *@
+                        <form method="post" asp-area="" asp-controller="Auth" asp-action="Logout">
+                            <button type="submit" class="nav-link"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</button>
+                        </form>
+                    </li>
                 </ul>
             </div>
         </aside>

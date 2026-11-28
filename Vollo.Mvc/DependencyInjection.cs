@@ -5,7 +5,19 @@ public static class DependencyInjection
   public static IServiceCollection AddDependencies(this IServiceCollection services, IConfiguration configuration)
   {
 
-    services.AddControllersWithViews();
+    // SECURITY - CSRF (Cross-Site Request Forgery) protection for the whole app.
+    // The attack: your browser sends the login cookie with requests to this site, even a
+    // request started by another website. That site could submit a hidden form such as
+    // "cancel booking 5" while you are signed in here.
+    // Modern browsers already help: the Identity cookie is "SameSite=Lax" by default, so it
+    // is NOT sent with a POST or an <img> from another site. It IS sent when another site
+    // navigates you here with a GET, and "same site" includes your other subdomains.
+    // So we don't rely on the cookie setting alone.
+    // The defence: our forms include a secret token that other sites can't read, and the
+    // server rejects a POST without it. This filter checks the token on every unsafe
+    // method (POST, PUT, PATCH, DELETE), so a new action can't forget it. #LEARN-05
+    services.AddControllersWithViews(options =>
+        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 
     services.AddAuthConfig(configuration);
 

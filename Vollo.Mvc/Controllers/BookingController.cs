@@ -102,7 +102,9 @@ public class BookingController(IUnitOfWork unitOfWork,
   }
 
 
+  // Creating a booking also needs the anti-forgery token. #LEARN-05
   [HttpPost]
+  [ValidateAntiForgeryToken]
   public async Task<IActionResult> FinalizeBooking(
       BookingRequestVm request,
       CancellationToken cancellationToken = default)
@@ -275,7 +277,9 @@ public class BookingController(IUnitOfWork unitOfWork,
   }
 
 
+  // [HttpPost] alone doesn't stop forged forms. The token check does. #LEARN-05
   [HttpPost]
+  [ValidateAntiForgeryToken]
   [Authorize(Roles = DefaultRoles.Admin)]
   public async Task<IActionResult> CheckIn(Booking booking, CancellationToken cancellationToken = default)
   {
@@ -294,7 +298,9 @@ public class BookingController(IUnitOfWork unitOfWork,
 
 
 
+  // [HttpPost] alone doesn't stop forged forms. The token check does. #LEARN-05
   [HttpPost]
+  [ValidateAntiForgeryToken]
   [Authorize(Roles = DefaultRoles.Admin)]
   public async Task<IActionResult> CheckOut(Booking booking, CancellationToken cancellationToken = default)
   {
@@ -306,7 +312,9 @@ public class BookingController(IUnitOfWork unitOfWork,
   }
 
 
+  // [HttpPost] alone doesn't stop forged forms. The token check does. #LEARN-05
   [HttpPost]
+  [ValidateAntiForgeryToken]
   [Authorize(Roles = DefaultRoles.Admin)]
   public async Task<IActionResult> Cancel(Booking booking, CancellationToken cancellationToken = default)
   {
