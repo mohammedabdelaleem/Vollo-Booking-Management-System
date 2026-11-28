@@ -41,13 +41,26 @@ public class BookingRepository : GenericRepository<Booking>, IBookingRepository
       if (!string.IsNullOrEmpty(sessionId))
         bookingDb.StripeSessionId = sessionId;
 
+      // Saving Stripe's ids is NOT proof of payment. This method runs when checkout is
+      // created, before the guest has paid, so it no longer marks the booking as paid.
+      // MarkAsPaid below does that. #LEARN-06
       if (!string.IsNullOrEmpty(paymentIntentId))
-      {
         bookingDb.StripePaymentIntentId = paymentIntentId;
-        bookingDb.PaymentDate = DateTime.UtcNow;
-        bookingDb.IsPaymentSuccessful = true;
-      }
 
+    }
+  }
+
+
+  // One method, one meaning: "the money arrived". #LEARN-06
+  public async Task MarkAsPaid(int bookingId, string? paymentIntentId, CancellationToken cancellationToken = default)
+  {
+    if (await _context.Bookings.FirstOrDefaultAsync(x => x.Id == bookingId, cancellationToken) is { } bookingDb)
+    {
+      if (!string.IsNullOrEmpty(paymentIntentId))
+        bookingDb.StripePaymentIntentId = paymentIntentId;
+
+      bookingDb.IsPaymentSuccessful = true;
+      bookingDb.PaymentDate = DateTime.UtcNow;
     }
   }
 
