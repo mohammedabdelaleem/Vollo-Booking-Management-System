@@ -39,31 +39,44 @@ public class UserController(
 	}
 
 
-	//[HttpPost]
+	// SECURITY - A GET request must never change data.
+	// Problem: this was a plain link. Another website could redirect a signed-in admin to
+	// /Admin/User/UpdateUserRole?UserId=..&RoleName=Admin. The default "SameSite=Lax" cookie
+	// is still sent when a link or redirect opens a page, so the role would change.
+	// Fix: accept POST only, with the anti-forgery token. #LEARN-05
+	[HttpPost]
+	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> UpdateUserRole(UserRoleRequestVm request, CancellationToken cancellationToken = default)
 	{
-		var user = await _userManager.FindByIdAsync(request.UserId);
+		var user = string.IsNullOrEmpty(request.UserId) ? null : await _userManager.FindByIdAsync(request.UserId);
 
-		var result = await _userManager.AddToRoleAsync(user!, request.RoleName);
-
-
-		// success : user doen't have this role and added To role Successfully
-		// !Success : user is already have a role and now \|/
-		// else : removing user from the existing role
-
-		if (!result.Succeeded)
+		if (user == null || string.IsNullOrEmpty(request.RoleName) || !await _roleManager.RoleExistsAsync(request.RoleName))
 		{
-			await _userManager.RemoveFromRoleAsync(user! , request.RoleName);
-			TempData["success"] = "User Removed From Role successfully";
+			TempData["error"] = "User or role not found.";
+			return RedirectToAction(nameof(Index));
 		}
 
-		TempData["success"] = "User Added To Role successfully";
+		// The button is a toggle: remove the role if the user has it, otherwise add it.
+		// Checking first also fixes the old message, which always said "Added". #LEARN-05
+		var hasRole = await _userManager.IsInRoleAsync(user, request.RoleName);
+
+		var result = hasRole
+			? await _userManager.RemoveFromRoleAsync(user, request.RoleName)
+			: await _userManager.AddToRoleAsync(user, request.RoleName);
+
+		if (result.Succeeded)
+			TempData["success"] = hasRole ? "User removed from role successfully" : "User added to role successfully";
+		else
+			TempData["error"] = "The role couldn't be updated.";
 
 		return RedirectToAction(nameof(Index));
 
 	}
 
 
+	// Locking an account changes data, so it follows the same POST + token rule. #LEARN-05
+	[HttpPost]
+	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> LockUnlock(string id)
 	{
 		if (string.IsNullOrEmpty(id))
