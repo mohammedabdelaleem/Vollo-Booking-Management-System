@@ -1,91 +1,115 @@
-﻿@model HomeVm
+@model HomeVm
+@{
+    var searched = Model.CheckInDate > DateOnly.FromDateTime(DateTime.Today);
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+    var checkOutDate = Model.CheckInDate.AddDays(Model.Nights);
+    var availableCount = Model.Villas.Count(v => v.IsAvailable);
+    string PlainText(string? html) =>
+        System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(html ?? "", "<[^>]+>", " "));
+}
 
-<div id="VillasList">
-<div class="row px-lg-5 m-lg-4 m-sm-0 px-sm-0" style="--bs-gutter-x:0">
+<div id="VillasList" data-searched="@(searched ? "true" : "false")">
+    <div class="mb-4">
+        @if (searched)
+        {
+            <h2 class="v-page-title">@availableCount of @Model.Villas.Count villas available</h2>
+            <p class="text-muted mb-0">
+                @Model.CheckInDate.ToString("ddd, MMM d", invariant) to @checkOutDate.ToString("ddd, MMM d, yyyy", invariant),
+                @Model.Nights @(Model.Nights == 1 ? "night" : "nights")
+            </p>
+            <p class="text-danger fw-semibold mt-2 mb-0" data-stale-note hidden>Your dates changed. Check availability again to book.</p>
+        }
+        else
+        {
+            <h2 class="v-page-title">Our villas</h2>
+            <p class="text-muted mb-0">Check your dates to see availability and book.</p>
+        }
+    </div>
+
+    @if (!Model.Villas.Any())
+    {
+        <div class="v-empty">
+            <i class="bi bi-house" aria-hidden="true"></i>
+            <p class="mt-2 mb-0">No villas are listed yet. Please check back soon.</p>
+        </div>
+    }
+
+    <div class="v-villas">
+        @foreach (var villa in Model.Villas)
+        {
+            <article class="v-card v-villa">
+                <div class="v-villa-media">
+                    <img src="@Url.Content($"~/Uploads/Villa/{(string.IsNullOrEmpty(villa.ImageUrl) ? "x.png" : villa.ImageUrl)}")"
+                         data-fallback="@Url.Content("~/Uploads/Images/x.png")" alt="@villa.Name" loading="lazy" />
+                    @if (searched)
+                    {
+                        <span class="v-pill @(villa.IsAvailable ? "v-pill-ok" : "v-pill-no")">@(villa.IsAvailable ? "Available" : "Sold out")</span>
+                    }
+                </div>
+                <div class="v-villa-body">
+                    <h3>@villa.Name</h3>
+                    <ul class="v-facts">
+                        @if (!string.IsNullOrWhiteSpace(villa.Location))
+                        {
+                            <li><i class="bi bi-geo-alt" aria-hidden="true"></i>@villa.Location</li>
+                        }
+                        <li><i class="bi bi-people" aria-hidden="true"></i>Up to @villa.Occupancy guests</li>
+                        <li><i class="bi bi-arrows-angle-expand" aria-hidden="true"></i>@villa.Sqft.ToString("N0") sq ft</li>
+                    </ul>
+                    <p class="v-clamp">@PlainText(villa.Description)</p>
+                    <div class="v-villa-foot">
+                        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+                            <span class="v-price">@villa.PricePerNight.ToString("C0") <small>per night</small></span>
+                            @if (searched && villa.IsAvailable)
+                            {
+                                <span class="fw-semibold">@((villa.PricePerNight * Model.Nights).ToString("C0")) total</span>
+                            }
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-quiet flex-fill" data-bs-toggle="modal" data-bs-target="#villaModal-@villa.Id">
+                                View details
+                            </button>
+                            @if (!searched)
+                            {
+                                <button type="button" class="btn btn-primary flex-fill" data-pick-dates>Check dates</button>
+                            }
+                            else if (villa.IsAvailable)
+                            {
+                                <a class="btn btn-primary flex-fill" data-book asp-area="" asp-controller="Booking" asp-action="FinalizeBooking"
+                                   asp-route-villaId="@villa.Id" asp-route-checkInDate="@Model.CheckInDate.ToString("yyyy-MM-dd", invariant)"
+                                   asp-route-nights="@Model.Nights">Book now</a>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-quiet flex-fill" disabled>Sold out</button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
 
     @foreach (var villa in Model.Villas)
     {
-
-        <div class="p-4 col-md-12 col-lg-6">
-            <div class="row" style="border-radius:5px; border: 1px solid #aaa">
-                <div class="col-4 p-2">
-                        <img class="d-block w-100" style="border-radius:5px;" src="~/Uploads/Villa/@(!string.IsNullOrEmpty(villa.ImageUrl) ? villa.ImageUrl:"x.png")">
-                </div>
-                <div class="col-8">
-                    <div class="d-flex justify-content-between">
-                        <p class="card-title text-warning" style="font-size:xx-large">@villa.Name</p>
-                        <div class="pt-2">
-                            <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target='#exampleModal-@(villa.Id)'>
-                                Details
-                            </button>
-                        </div>
-                    </div>
-                    <p class="card-text">
-                        @Html.Raw(villa.Description)
-                    </p>
-                </div>
-                <div class="col-12">
-                    <div class="row pb-3 pt-2">
-                        <div class="col-4">
-                            @if (Model.CheckInDate > DateOnly.FromDateTime(DateTime.Now))
-                            {
-                                if (villa.IsAvailable)
-                                {
-                                   
-                                        <a asp-area="" asp-controller="Booking" asp-action="FinalizeBooking" 
-                                        asp-route-villaId="@villa.Id" asp-route-checkInDate="@Model.CheckInDate"
-                                        asp-route-nights="@Model.Nights"
-                                        class="btn btn-success form-control btn-block">
-                                        Book
-                                    </a>
-                                }
-                                else
-                                {
-                                    <a class="btn btn-outline-danger disabled form-control btn-block">
-                                        Sold Out
-                                    </a>
-                                }
-                            }
-                        </div>
-                        <div class="col-4">
-                            <span class="">Max Occupancy : @villa.Occupancy adults </span><br />
-                            <span class=" pt-1">Villa Size : @villa.Sqft sqft</span><br />
-                        </div>
-                        <div class="col-4">
-                            <span class="text-warning float-end font-weight-bold pt-1" style="font-size:25px;">
-                                USD
-                                <span style="border-bottom:1px solid #ff6a00">
-                                    @villa.PricePerNight.ToString("c")
-                                </span>
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="modal fade" id="exampleModal-@(villa.Id)" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-            <div class="modal-dialog modal-xl" style="border: 1px solid #aaa; border-radius:7px;">
+        <div class="modal fade" id="villaModal-@villa.Id" tabindex="-1" aria-labelledby="villaModalTitle-@villa.Id" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h1 class="modal-title fs-3 text-success" id="exampleModalLabel">Villa Details</h1>
+                        <h2 class="modal-title h4" id="villaModalTitle-@villa.Id">@villa.Name</h2>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <div class="modal-body m-0">
-
-                        <partial name="_VillaDetail" model="@villa" />
+                    <div class="modal-body">
+                        <partial name="_VillaDetail" model="villa" />
                     </div>
                     <div class="modal-footer">
-                            <a asp-controller="Villa" asp-action="GenerateVillaViewAsPdf"
-                            asp-route-id="@villa.Id" class="btn btn-outline-warning">
-                            <i class="bi bi-file-earmark-ppt"></i> Download Villa PDF
+                        <a asp-area="" asp-controller="Villa" asp-action="GenerateVillaViewAsPdf" asp-route-id="@villa.Id" class="btn btn-quiet">
+                            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Download PDF
                         </a>
-                        <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Close</button>
+                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Done</button>
                     </div>
-
                 </div>
             </div>
         </div>
     }
-</div>
 </div>

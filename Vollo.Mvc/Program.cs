@@ -2,6 +2,11 @@ using Rotativa.AspNetCore;
 using Stripe;
 using Vollo.Mvc;
 
+// Prices and dates must look the same on every server, whatever the host's locale is.
+var culture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;
+System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = culture;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDependencies(builder.Configuration);
@@ -26,7 +31,7 @@ app.UseRouting();
 StripeConfiguration.ApiKey = builder.Configuration.GetSection("StripeKeys:SecretKey").Get<string>();
 
 //RotativaConfiguration.Setup("wwwroot", wkhtmltopdfRelativePath: "Rotativa");
-app.UseRotativa();
+//app.UseRotativa();
 app.UseAuthentication();
 app.UseAuthorization();
 

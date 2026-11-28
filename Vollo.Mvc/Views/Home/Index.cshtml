@@ -1,128 +1,55 @@
-﻿@model HomeVm
+@model HomeVm
+@{
+    var tomorrow = DateOnly.FromDateTime(DateTime.Today).AddDays(1);
+    var initialDate = Model.CheckInDate >= tomorrow ? Model.CheckInDate : tomorrow;
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+}
 
-<div>
-    @{
-        var images = new List<string>();
-
-        for (int i = 0; i < 7; i++)
-        {
-            images.Add($"{i + 1}.jpg");
-        }
-
-        images.Add("8.webp");
-    }
-
-    <div id="carouselExampleIndicators" class="carousel slide">
-
-        <!-- Indicators -->
-        <div class="carousel-indicators">
-            @for (int i = 0; i < images.Count; i++)
-            {
-                <button type="button"
-                        data-bs-target="#carouselExampleIndicators"
-                        data-bs-slide-to="@i"
-                        class="@(i == 0 ? "active" : "")"
-                        aria-current="@(i == 0 ? "true" : null)"
-                        aria-label="Slide @(i + 1)">
-                </button>
-            }
-        </div>
-
-        <!-- Slides -->
-        <div class="carousel-inner">
-            @for (int i = 0; i < images.Count - 1; i++)
-            {
-                <div class="carousel-item @(i == 0 ? "active" : "")">
-                    <img src="@Url.Content($"~/Uploads/Images/Sliders/{images[i]}")"
-                         onerror="this.src='@Url.Content("~/Uploads/Images/x.png")'"
-                         class="d-block"
-                         style="height:80vh;width:90%;margin:0 auto"
-                         alt="Slide @(i + 1)">
-                </div>
-            }
-        </div>
-
-        <!-- Controls -->
-        <button class="carousel-control-prev" type="button"
-                data-bs-target="#carouselExampleIndicators" data-bs-slide="prev">
-            <span class="carousel-control-prev-icon"></span>
-            <span class="visually-hidden">Previous</span>
-        </button>
-
-        <button class="carousel-control-next" type="button"
-                data-bs-target="#carouselExampleIndicators" data-bs-slide="next">
-            <span class="carousel-control-next-icon"></span>
-            <span class="visually-hidden">Next</span>
-        </button>
+<section class="v-hero">
+    <picture>
+        <source media="(max-width: 767px)" srcset="~/images/hero-sm.webp" />
+        <img src="~/images/hero.webp" alt="" width="2000" height="874" fetchpriority="high" />
+    </picture>
+    <div class="container">
+        <h1>Your own villa, for as long as you like</h1>
+        <p>Pick your dates to see which villas are free and what the whole stay costs.</p>
     </div>
+</section>
 
-    <form method="post"
-          asp-action="GetVillaListByDate">
-         <!--  asp-route-nights="Nights" asp-route-checkInDate="CheckIndate"--> 
-        @Html.AntiForgeryToken()
-
-        <div class="row p-0 mx-0 py-4">
-
-            <div class="col-12 col-md-5  offset-md-1 pl-2  pr-2 pr-md-0">
-                <div class="form-group">
-                    <label>Check In Date</label>
-                    <input asp-for="CheckInDate" type="date" class="form-control" />
-                </div>
-            </div>
-
-            <div class="col-8 col-md-3 pl-2 pr-2">
-                <div class="form-group">
-                    <label>No. of nights</label>
-                    <select class="form-select" asp-for="Nights">
-                        @for (var i = 1; i < 11; i++)
-                        {
-                            <option value="@i">@i</option>
-                        }
-                    </select>
-                </div>
-            </div>
-
-            <div class="col-4 col-md-2 pt-4 pr-2">
-                <div class="form-group">
-                    <!-- we need button type not submit , no need for posting data we will use ajax call-->
-                    <button type="button" id="btnCheckAvailability" class="btn btn-success btn-block">
-                        <i class="bi bi-search"></i>  &nbsp; Check Availability
-                    </button>
-
-                </div>
-            </div>
-
+<div class="container v-planner-wrap">
+    <form id="stayForm" class="v-planner" method="post" asp-area="" asp-controller="Home" asp-action="GetVillaListByDate" aria-label="Check villa availability">
+        <div>
+            <label class="form-label" for="CheckInDate">Check-in</label>
+            <input type="date" class="form-control" id="CheckInDate" name="checkInDate" required
+                   min="@tomorrow.ToString("yyyy-MM-dd", invariant)" value="@initialDate.ToString("yyyy-MM-dd", invariant)" />
         </div>
-        <partial name="_VillaList" model="Model" />
+        <div>
+            <label class="form-label" for="Nights">Nights</label>
+            <select class="form-select" id="Nights" name="nights">
+                @for (var i = 1; i <= 10; i++)
+                {
+                    <option value="@i" selected="@(i == Model.Nights)">@i @(i == 1 ? "night" : "nights")</option>
+                }
+            </select>
+        </div>
+        <div>
+            <span class="form-label d-block" id="checkOutLabel">Check-out</span>
+            <output class="v-planner-out" id="checkOut" for="CheckInDate Nights" aria-labelledby="checkOutLabel">&ndash;</output>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-gold btn-lg w-100" id="btnCheckAvailability">
+                <i class="bi bi-search" aria-hidden="true"></i> Check availability
+            </button>
+        </div>
     </form>
 </div>
+
+<section class="v-section" id="villas">
+    <div class="container">
+        <partial name="_VillaList" model="Model" />
+    </div>
+</section>
+
 @section Scripts {
-    <script>
-        $("#btnCheckAvailability").on("click", FnLoadVillaList);
-
-        function FnLoadVillaList() {
-            $('.spinner').show();
-
-            var objData = {
-                checkInDate: $("#CheckInDate").val(),
-                nights: $("#Nights").val(),
-                __RequestVerificationToken:
-                    $('input[name="__RequestVerificationToken"]').val()
-            };
-
-            $.ajax({
-                url: '@Url.Action("GetVillaListByDate", "Home")',
-                data: objData,
-                type: "POST",
-                success: function (data) {
-                    $("#VillasList").html(data);// i think this is not affected
-                    $('.spinner').hide();
-                },
-                error: function (response) {
-                    $('.spinner').hide();
-                    alert(response.responseText);
-                }
-            });
-        }
-    </script>
+    <script src="~/js/home.js" asp-append-version="true"></script>
 }

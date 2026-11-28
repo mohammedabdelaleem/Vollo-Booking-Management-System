@@ -1,127 +1,74 @@
-﻿@model RegisterVm
+@model RegisterVm
+@{
+    ViewData["Title"] = "Create account";
+}
 
-<section class="register-page section-b-space py-5">
-    <div class="container">
-        <div class="row justify-content-center">
-            <div class="col-lg-10 col-xl-8">
-                <div class="card shadow-lg border-0 rounded-4 bg-body-secondary text-light">
-                    <div class="card-header bg-primary text-center py-3 rounded-top">
-                        <h3 class="mb-0 text-white">Create Your Account</h3>
+<div class="container v-page">
+    <div class="v-card v-auth">
+        <div class="v-auth-photo" aria-hidden="true"></div>
+        <div class="v-auth-form">
+            <h1 class="v-page-title">Create your account</h1>
+            <p class="text-muted mb-4">We'll email you a link to confirm your address.</p>
+            <form method="post" asp-controller="Auth" asp-action="Register" enctype="multipart/form-data" data-busy-on-submit>
+                <div asp-validation-summary="All" class="v-errors" role="alert"></div>
+                <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+
+                <div class="mb-3">
+                    <label asp-for="RegisterReq.FullName" class="form-label">Full name</label>
+                    <input asp-for="RegisterReq.FullName" class="form-control" autocomplete="name" required />
+                    <span asp-validation-for="RegisterReq.FullName" class="text-danger"></span>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                        <label asp-for="RegisterReq.Email" class="form-label">Email</label>
+                        <input asp-for="RegisterReq.Email" type="email" class="form-control" autocomplete="email" required />
+                        <span asp-validation-for="RegisterReq.Email" class="text-danger"></span>
                     </div>
-
-                    <div class="card-body p-5">
-                        <form method="post"
-                              asp-controller="Auth"
-                              asp-action="Register"
-                              enctype="multipart/form-data"
-                              class="theme-form">
-
-                            <div asp-validation-summary="All" class="text-danger small mb-3" role="alert"></div>
-                            <input name="returnUrl" value="@ViewBag.ReturnUrl" hidden />
-
-                            <div class="row g-4">
-                                <!-- Left Column -->
-                                <div class="col-md-6">
-                                    <div class="mb-3">
-                                        <label asp-for="@Model.RegisterReq.FullName" class="form-label fw-semibold"></label>
-                                        <input asp-for="@Model.RegisterReq.FullName" class="form-control shadow-sm bg-dark text-light border-secondary" placeholder="Full Name" required>
-                                        <span asp-validation-for="@Model.RegisterReq.FullName" class="text-danger small"></span>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label asp-for="@Model.RegisterReq.Email" class="form-label fw-semibold"></label>
-                                        <input asp-for="@Model.RegisterReq.Email" type="email" class="form-control shadow-sm bg-dark text-light border-secondary" placeholder="Email" required>
-                                        <span asp-validation-for="@Model.RegisterReq.Email" class="text-danger small"></span>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label asp-for="@Model.RegisterReq.Password" class="form-label fw-semibold"></label>
-                                        <input asp-for="@Model.RegisterReq.Password" type="password" class="form-control shadow-sm bg-dark text-light border-secondary" placeholder="Password" required>
-                                        <span asp-validation-for="@Model.RegisterReq.Password" class="text-danger small"></span>
-                                    </div>
-
-                                    <div class="mb-3">
-                                        <label asp-for="@Model.RegisterReq.Phone" class="form-label fw-semibold"></label>
-                                        <input asp-for="@Model.RegisterReq.Phone" type="tel" class="form-control shadow-sm bg-dark text-light border-secondary" placeholder="Phone Number" required>
-                                        <span asp-validation-for="@Model.RegisterReq.Phone" class="text-danger small"></span>
-                                    </div>
-
-                                    @if (User.IsInRole(DefaultRoles.Admin))
-                                    {
-                                        <div class="mb-3">
-                                            <label class="form-label fw-semibold">Select Role</label>
-                                            <select asp-for="@Model.RegisterReq.Role" class="form-select shadow-sm bg-dark text-light border-secondary">
-                                                <option value="">-- Select Role --</option>
-                                                @foreach (var role in Model.Roles)
-                                                {
-                                                    <option value="@role.Name" selected=@(role.Name == "User" ? "selected" : "")>
-                                                        @role.Name
-                                                    </option>
-                                                }
-                                            </select>
-                                            <span asp-validation-for="@Model.RegisterReq.Role" class="text-danger small"></span>
-                                        </div>
-                                    }
-                                </div>
-
-                                <!-- Right Column -->
-                                <div class="col-md-6">
-                                    <div class="mb-4">
-                                        <label for="imageUpload" class="form-label fw-semibold">Profile Image</label>
-                                        <input type="file"
-                                               name="file"
-                                               id="imageUpload"
-                                               class="form-control shadow-sm bg-dark text-light border-secondary"
-                                               accept=".jpg, .jpeg, .png, .gif"
-                                               onchange="UploadPreview(this)">
-                                    </div>
-
-                                    <div class="text-center">
-                                        <span id="fileName" class="d-block mb-2 text-secondary small"></span>
-                                        <div id="imagePreview" class="border rounded-3 p-2 bg-body d-inline-block shadow-sm">
-                                            <img src="/Uploads/Users/x.png"
-                                                 id="previewImg"
-                                                 style="width:180px; height:180px; border-radius:10px; object-fit:cover;" />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="text-center mt-4">
-                                <button type="submit" class="btn btn-primary px-5 py-2 rounded-pill shadow-sm">
-                                    <i class="bi bi-person-plus me-2"></i> Create Account
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <div class="card-footer text-center py-3 bg-body border-top rounded-bottom">
-                        <span class="text-secondary">
-                            Already have an account?
-                            <a asp-controller="Auth" asp-action="Login" class="fw-semibold text-primary">Login</a>
-                        </span>
+                    <div class="col-sm-6">
+                        <label asp-for="RegisterReq.Phone" class="form-label">Phone</label>
+                        <input asp-for="RegisterReq.Phone" type="tel" class="form-control" autocomplete="tel" required />
+                        <span asp-validation-for="RegisterReq.Phone" class="text-danger"></span>
                     </div>
                 </div>
-            </div>
+                <div class="mb-3">
+                    <label asp-for="RegisterReq.Password" class="form-label">Password</label>
+                    <div class="input-group">
+                        <input asp-for="RegisterReq.Password" type="password" class="form-control" autocomplete="new-password" aria-describedby="passwordHelp" required />
+                        <button type="button" class="btn btn-quiet" data-toggle-password="RegisterReq_Password" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                    </div>
+                    <div id="passwordHelp" class="form-text">At least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol.</div>
+                    <span asp-validation-for="RegisterReq.Password" class="text-danger"></span>
+                </div>
+
+                @if (User.IsInRole(DefaultRoles.Admin))
+                {
+                    <div class="mb-3">
+                        <label asp-for="RegisterReq.Role" class="form-label">Role</label>
+                        <select asp-for="RegisterReq.Role" class="form-select">
+                            <option value="">Default role</option>
+                            @foreach (var role in Model.Roles)
+                            {
+                                <option value="@role.Name">@role.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <img id="photoPreview" src="~/Uploads/Users/x.png" alt="" class="v-avatar" style="width: 4rem; height: 4rem" />
+                    <div class="flex-grow-1" style="min-width: 0">
+                        <label for="imageUpload" class="form-label">Profile photo (optional)</label>
+                        <input type="file" name="file" id="imageUpload" class="form-control" accept=".jpg,.jpeg,.png,.gif" data-preview="photoPreview" />
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100">Create account</button>
+            </form>
+            <p class="text-center mt-4 mb-0">Already have an account? <a asp-controller="Auth" asp-action="Login" class="fw-semibold">Sign in</a></p>
         </div>
     </div>
-</section>
+</div>
 
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
-    <script>
-        function UploadPreview(input) {
-            const file = input.files[0];
-            if (!file) return;
-
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                document.getElementById("fileName").innerText = file.name;
-                document.getElementById("previewImg").src = reader.result;
-            };
-            reader.readAsDataURL(file);
-        }
-    </script>
+    <partial name="_ValidationScriptsPartial" />
 }

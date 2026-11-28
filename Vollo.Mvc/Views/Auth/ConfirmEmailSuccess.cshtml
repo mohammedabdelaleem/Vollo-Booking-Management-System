@@ -1,8 +1,7 @@
-﻿<section class="pwd-page section-b-space">
-    <div class="container text-center">
-        <h2>Email confirmed ✅</h2>
-        <p>Your account is now active. You can log in below.</p>
-        <a asp-controller="Auth" asp-action="Login" class="btn btn-success btn-solid">Login</a>
-    </div>
-</section>
-
+@{
+    ViewData["Title"] = "Email confirmed";
+}
+@await Html.PartialAsync("_StatusPage", new StatusPageVm("bi-patch-check",
+    "Your email is confirmed",
+    "Your account is active. You can sign in now.",
+    "Sign in", "Auth", "Login", false))

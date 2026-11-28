@@ -41,14 +41,19 @@ namespace Vollo.Mvc.Areas.Admin.Controllers
         {
             IEnumerable<Booking> bookings = await _unitOfWork.Booking.GetAllAsync
                         (
-                            include: q=>q.Include(x=>x.User).Include(x=>x.Villa),
                             cancellationToken: cancellationToken
                         );
 
 			if (!string.IsNullOrEmpty(status))
 				bookings = bookings.Where(x => x.Status.ToLower().Equals(status.ToLower()));
 
-			return Json(new {data=bookings});
+			// Send only the columns the table shows. Serializing the entity also sent the related user record.
+			var rows = bookings.Select(x => new
+			{
+				x.Id, x.Name, x.Phone, x.Email, x.Status, x.CheckInDate, x.Nights, x.TotalCost
+			});
+
+			return Json(new {data=rows});
         }
 		#endregion
 
