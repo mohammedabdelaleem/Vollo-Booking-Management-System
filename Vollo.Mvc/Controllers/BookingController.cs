@@ -32,7 +32,16 @@ public class BookingController(IUnitOfWork unitOfWork,
     if (await _unitOfWork.Booking.GetAsync(x => x.Id == id,
           include: q => q.Include(x => x.Villa),
           cancellationToken: cancellationToken) is not { } booking)
-      return View("NotFound");
+      return NotFound();
+
+    // SECURITY - Check ownership, not only sign-in.
+    // Problem: [Authorize] proves WHO you are, not WHAT you may see. By changing the number
+    // in /Booking/Details/5, any user could read other guests' names, emails and phones.
+    // This is an "IDOR" (Insecure Direct Object Reference).
+    // Fix: after loading the record, check that it belongs to this user (or that the user
+    // is an admin). We answer "not found", so nobody learns which booking ids exist. #LEARN-04
+    if (!CanAccess(booking))
+      return NotFound();
 
     // todo : recheck the condition
     if (booking.VillaNumber != 0 && booking.Status == SharedData.Status.Approved)
@@ -202,7 +211,11 @@ public class BookingController(IUnitOfWork unitOfWork,
 
   public async Task<IActionResult> BookingConfirmation(int bookingId, CancellationToken cancellationToken = default)
   {
-    var booking = await _unitOfWork.Booking.GetAsync(x => x.Id == bookingId);
+    var booking = await _unitOfWork.Booking.GetAsync(x => x.Id == bookingId, cancellationToken: cancellationToken);
+
+    // The same ownership rule applies to every action that takes an id from the URL. #LEARN-04
+    if (booking is null || !CanAccess(booking))
+      return NotFound();
 
     if (booking.Status == SharedData.Status.Pending)
     {
@@ -225,6 +238,11 @@ public class BookingController(IUnitOfWork unitOfWork,
 
 
   
+  // One place for the rule "who may see this booking?". #LEARN-04
+  private bool CanAccess(Booking booking) =>
+      User.IsInRole(DefaultRoles.Admin) || booking.UserId == User.GetUserId();
+
+
   // One shared rule for both the GET and POST actions, so they can't drift apart. #LEARN-02
   // The latest date matters too: AddDays on 31 Dec 9999 throws an exception. #LEARN-02
   private static bool IsValidStay(DateOnly checkInDate, int nights) =>
@@ -233,7 +251,9 @@ public class BookingController(IUnitOfWork unitOfWork,
       nights is >= 1 and <= BookingRequestVm.MaxNights;
 
 
-  public async Task<List<int>> AssignAvailableVillaNumberByVilla(int villaId, CancellationToken cancellationToken = default)
+  // A public method on a controller is reachable by URL. This one is only a helper,
+  // so it is private: users can't call it to list a villa's free rooms. #LEARN-04
+  private async Task<List<int>> AssignAvailableVillaNumberByVilla(int villaId, CancellationToken cancellationToken = default)
   {
 
     var villaNumbersIds = (await _unitOfWork.VillaNumber.GetAllAsync(x => x.VillaId == villaId, cancellationToken: cancellationToken)).Select(x => x.VillaNo).ToList();
