@@ -1,6 +1,6 @@
 @model VillaNumberVM
 @{
-    ViewData["Title"] = Model.VillaNumber.VillaNo == 0 ? "Add a villa number" : "Edit villa number";
+    ViewData["Title"] = Model.IsEdit ? "Edit villa number" : "Add a villa number";
 }
 
 <form method="post" asp-controller="VillaNumber" asp-area="Admin" asp-action="Save" data-busy-on-submit>
@@ -12,14 +12,27 @@
         <input asp-for="VillaNumber.UpdatedBy" type="hidden" />
         <div class="mb-3">
             <label asp-for="VillaNumber.VillaId" class="form-label">Villa</label>
-            <select asp-for="VillaNumber.VillaId" asp-items="Model.VillaList" class="form-select" required>
-                <option value="">Select a villa</option>
-            </select>
+            @* The villa and the number form the key, and a key can't be edited. A disabled
+               input is not submitted, so a hidden field carries its value. To move a room,
+               delete it and add it again. #LEARN-08 *@
+            <input asp-for="IsEdit" type="hidden" />
+            @if (Model.IsEdit)
+            {
+                <input type="hidden" name="VillaNumber.VillaId" value="@Model.VillaNumber.VillaId" />
+                <input class="form-control" id="VillaNumber_VillaId" disabled
+                       value="@Model.VillaList?.FirstOrDefault(v => v.Value == Model.VillaNumber.VillaId.ToString())?.Text" />
+            }
+            else
+            {
+                <select asp-for="VillaNumber.VillaId" asp-items="Model.VillaList" class="form-select" required>
+                    <option value="">Select a villa</option>
+                </select>
+            }
             <span asp-validation-for="VillaNumber.VillaId" class="text-danger"></span>
         </div>
         <div class="mb-3">
             <label asp-for="VillaNumber.VillaNo" class="form-label">Villa number</label>
-            <input asp-for="VillaNumber.VillaNo" class="form-control" readonly="@(Model.VillaNumber.VillaNo != 0)" />
+            <input asp-for="VillaNumber.VillaNo" class="form-control" readonly="@Model.IsEdit" />
             <span asp-validation-for="VillaNumber.VillaNo" class="text-danger"></span>
         </div>
         <div class="mb-3">

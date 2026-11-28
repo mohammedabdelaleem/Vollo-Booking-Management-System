@@ -17,27 +17,28 @@ public class VillaNumberController(IUnitOfWork unitIfWork) : Controller
     return View(villaNumbers);
   }
 
+  // BUG - The URL must carry BOTH parts of the key. With only the number, two villas that
+  // each have a room "101" made SingleOrDefault throw "more than one element". #LEARN-08
   [HttpGet]
-  public async Task<IActionResult> Edit(int? id, CancellationToken cancellationToken = default)
+  public async Task<IActionResult> Edit(int? id, int? villaId, CancellationToken cancellationToken = default)
   {
 
-    VillaNumberVM villaNumberVm = new()
-    {
-      VillaList = (await _unitIfWork.Villa.GetAllAsync(cancellationToken: cancellationToken))
-                    .Select(u => new SelectListItem { Text = u.Name, Value = u.Id.ToString() }),
-    };
+    VillaNumberVM villaNumberVm = new();
+    await PopulateVillaListAsync(villaNumberVm, cancellationToken);
 
     if (id == null)
     {
       villaNumberVm.VillaNumber = new();
       return View(villaNumberVm);
     }
-    else
-    {
-      var villaNumber = await _unitIfWork.VillaNumber.GetAsync(x => x.VillaNo == id, include: q => q.Include(x => x.Villa!), cancellationToken: cancellationToken);
-      villaNumberVm.VillaNumber = villaNumber!;
-      return View(villaNumberVm);
-    }
+
+    var villaNumber = await _unitIfWork.VillaNumber.GetAsync(x => x.VillaNo == id && x.VillaId == villaId, include: q => q.Include(x => x.Villa!), cancellationToken: cancellationToken);
+    if (villaNumber is null)
+      return NotFound();
+
+    villaNumberVm.VillaNumber = villaNumber;
+    villaNumberVm.IsEdit = true;
+    return View(villaNumberVm);
   }
 
   [HttpPost]
@@ -54,24 +55,28 @@ public class VillaNumberController(IUnitOfWork unitIfWork) : Controller
 
     var entity = vm.VillaNumber;
 
-    //  Check duplicate
-    bool isDuplicate = await _unitIfWork.VillaNumber.IsExistsAsync(
+    // BUG - The duplicate check belongs to CREATE only. On edit, the record found the
+    // "duplicate" was itself, so saving always failed. #LEARN-08
+    var exists = await _unitIfWork.VillaNumber.IsExistsAsync(
         x => x.VillaNo == entity.VillaNo &&
-             x.VillaId == entity.VillaId ,
+             x.VillaId == entity.VillaId,
         cancellationToken);
 
-    if (isDuplicate)
+    if (!vm.IsEdit && exists)
     {
       ModelState.AddModelError(
-          nameof(entity.VillaNo),
+          "VillaNumber.VillaNo",
           $"Villa Number {entity.VillaNo} already exists for this villa.");
 
       await PopulateVillaListAsync(vm, cancellationToken);
       return View(nameof(Edit), vm);
     }
 
-    //  Determine create/update 
-    bool isUpdate = entity.Id > 0;
+    if (vm.IsEdit && !exists)
+      return NotFound();
+
+    //  Determine create/update #LEARN-08
+    bool isUpdate = vm.IsEdit;
 
     await _unitIfWork.VillaNumber.SaveAsyncV2(
         entity,
@@ -112,11 +117,14 @@ public class VillaNumberController(IUnitOfWork unitIfWork) : Controller
     </form>
 */
   #endregion
-  public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken = default)
+  // Delete needs the whole composite key too, or it could fail, or hit the wrong villa. #LEARN-08
+  public async Task<IActionResult> Delete(int id, int villaId, CancellationToken cancellationToken = default)
   {
-    var item = await _unitIfWork.VillaNumber.GetAsync(x => x.VillaNo == id, cancellationToken: cancellationToken);
+    var item = await _unitIfWork.VillaNumber.GetAsync(x => x.VillaNo == id && x.VillaId == villaId, cancellationToken: cancellationToken);
+    if (item is null)
+      return Json(new { success = false, message = "Villa Number not found." });
 
-    bool successed = _unitIfWork.VillaNumber.Remove(item!);
+    bool successed = _unitIfWork.VillaNumber.Remove(item);
     await _unitIfWork.CompleteAsync(cancellationToken);
     if (successed)
       return Json(new { success = true, message = "Villa Number Deleted Successfully" });
