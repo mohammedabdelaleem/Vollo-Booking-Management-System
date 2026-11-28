@@ -1,119 +1,48 @@
-﻿@model VillaNumberVM
-
-<div class="content-wrapper">
-    <div class="page-header mb-4">
-        <h3 class="page-title text-primary">
-            🎭 Manage Villa Number
-        </h3>
-
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item">
-                    <a asp-controller="VillaNumber" asp-action="Index" asp-area="admin">Villa Numbers</a>
-                </li>
-                <li class="breadcrumb-item active" aria-current="page">
-                    @(Model.VillaNumber.VillaNo == 0 ? "Create" : "Edit")
-                </li>
-            </ol>
-        </nav>
-    </div>
-
-    <form method="post" asp-controller="VillaNumber" asp-area="Admin" asp-action="Save" class="row g-4">
-
-        <div class="col-md-6">
-            <div class="card shadow-sm border-0">
-                <div class="card-body">
-
-                    <h4 class="card-title mb-3">Villa Number Info</h4>
-
-                    <div asp-validation-summary="All" class="text-danger my-3"></div>
-
-                    <!-- Hidden audit fields -->
-                    @* <input asp-for="VillaNumber.VillaNo" type="hidden" /> f *@
-                    <input asp-for="VillaNumber.CreatedDate" type="hidden" />
-                    <input asp-for="VillaNumber.CreatedBy" type="hidden" />
-                    <input asp-for="VillaNumber.UpdatedDate" type="hidden" />
-                    <input asp-for="VillaNumber.UpdatedBy" type="hidden" />
-
-                    <!-- Villa dropdown -->
-                    <div class="form-group mb-3">
-                        <label asp-for="VillaNumber.VillaId" class="form-label fw-bold"></label>
-                        <select asp-for="VillaNumber.VillaId" asp-items="Model.VillaList"
-                        class="form-select">
-                            <option disabled selected>-- Select Villa --</option>
-                        </select>
-                        <span asp-validation-for="VillaNumber.VillaId" class="text-danger small"></span>
-                    </div>
-
-                    <!-- Villa Number -->
-                    <div class="form-group mb-3">
-                        <label asp-for="VillaNumber.VillaNo" class="form-label fw-bold"></label>
-                        @if(@Model.VillaNumber.VillaNo ==0)
-                        {
-                            <input asp-for="VillaNumber.VillaNo"  class="form-control" placeholder="Villa Number" />
-                        }
-                        else
-                        {
-                            <input asp-for="VillaNumber.VillaNo" readonly class="form-control" placeholder="Villa Number" />
-                            @* Disabled = NEVER sent to server *@
-                            @* Use readonly *@
-
-                        }
-
-                        <span asp-validation-for="VillaNumber.VillaNo" class="text-danger small"></span>
-                    </div>
-
-                    <!-- Availability -->
-                    <div class="form-group mb-3">
-                        <label asp-for="VillaNumber.IsAvailable" class="form-label fw-bold"></label>
-                        <select asp-for="VillaNumber.IsAvailable" class="form-select">
-                            <option value="true">Available</option>
-                            <option value="false">Unavailable</option>
-                        </select>
-                        <span asp-validation-for="VillaNumber.IsAvailable" class="text-danger small"></span>
-                    </div>
-
-                    <!-- Special Details -->
-                    <div class="form-group mb-3">
-                        <label asp-for="VillaNumber.SpecialDetails" class="form-label fw-bold"></label>
-                        <textarea asp-for="VillaNumber.SpecialDetails"
-                                  id="editor1"
-                                  class="form-control text-primary" rows="5"
-                                  placeholder="Enter Special Details..."
-                        style="color:black !important ;background-color:antiquewhite"
-                        ></textarea>
-                        <span asp-validation-for="VillaNumber.SpecialDetails" class="text-danger small"></span>
-                    </div>
-
-                    <div class="d-flex gap-2 mt-3">
-                        <button type="submit" class="btn btn-gradient-primary px-4">💾 Save</button>
-                        <a asp-action="Index" asp-controller="VillaNumber" asp-area="Admin"
-                           class="btn btn-light px-4">↩ Back</a>
-                    </div>
-
-                </div>
-            </div>
-        </div>
-
-    </form>
-</div>
-
-@section Scripts {
-    @await Html.PartialAsync("_ValidationScriptsPartial")
-
-    <script src="https://cdn.ckeditor.com/ckeditor5/41.2.1/classic/ckeditor.js"></script>
-    <script>
-        ClassicEditor
-            .create(document.querySelector('#editor1'))
-            .catch(error => console.error(error));
-    </script>
+@model VillaNumberVM
+@{
+    ViewData["Title"] = Model.VillaNumber.VillaNo == 0 ? "Add a villa number" : "Edit villa number";
 }
 
-@section Styles {
-    <style>
-        .ck.ck-editor__main > .ck-editor__editable {
-            background: black !important;
-        }
-    </style>
+<form method="post" asp-controller="VillaNumber" asp-area="Admin" asp-action="Save" data-busy-on-submit>
+    <div class="v-card v-card-pad" style="max-width: 46rem">
+        <div asp-validation-summary="All" class="v-errors" role="alert"></div>
+        <input asp-for="VillaNumber.CreatedDate" type="hidden" />
+        <input asp-for="VillaNumber.CreatedBy" type="hidden" />
+        <input asp-for="VillaNumber.UpdatedDate" type="hidden" />
+        <input asp-for="VillaNumber.UpdatedBy" type="hidden" />
+        <div class="mb-3">
+            <label asp-for="VillaNumber.VillaId" class="form-label">Villa</label>
+            <select asp-for="VillaNumber.VillaId" asp-items="Model.VillaList" class="form-select" required>
+                <option value="">Select a villa</option>
+            </select>
+            <span asp-validation-for="VillaNumber.VillaId" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="VillaNumber.VillaNo" class="form-label">Villa number</label>
+            <input asp-for="VillaNumber.VillaNo" class="form-control" readonly="@(Model.VillaNumber.VillaNo != 0)" />
+            <span asp-validation-for="VillaNumber.VillaNo" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="VillaNumber.IsAvailable" class="form-label">Availability</label>
+            <select asp-for="VillaNumber.IsAvailable" class="form-select">
+                <option value="true">Available</option>
+                <option value="false">Unavailable</option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label asp-for="VillaNumber.SpecialDetails" class="form-label">Special details</label>
+            <textarea asp-for="VillaNumber.SpecialDetails" class="form-control" rows="5" data-editor></textarea>
+            <span asp-validation-for="VillaNumber.SpecialDetails" class="text-danger"></span>
+        </div>
 
-                           }
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">Save villa number</button>
+            <a class="btn btn-quiet" asp-area="Admin" asp-controller="VillaNumber" asp-action="Index">Cancel</a>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <partial name="_EditorScripts" />
+}

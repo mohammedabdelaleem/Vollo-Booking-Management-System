@@ -1,121 +1,44 @@
-﻿@using static SharedData.Status
 @{
-	TempData[SharedData.MainTitle] = "Booking Management";
-
-	// default behaviour for anchor tag is refresh the page 
-	string status = Context.Request.Query["status"].ToString();
-
-	var pending = "";
-	var approved = "";
-	var checkedIn = "";
-	var completed = "";
-	var cancelled = "";
-
-	switch (status)
-	{
-		case Pending:
-			pending = "text-white bg-success";
-			break;
-
-		case Approved:
-			approved = "text-white bg-success";
-			break;
-
-		case CheckedIn:
-			checkedIn = "text-white bg-success";
-			break;
-
-		case Completed:
-			completed = "text-white bg-success";
-			break;
-
-		case Cancelled:
-			cancelled = "text-white bg-success";
-			break;
-
-		default:
-			pending = "text-white bg-success";
-			break;
-	}
-
+    ViewData["Title"] = "Bookings";
+    var requested = Context.Request.Query["status"].ToString();
+    var statuses = new[]
+    {
+        (Value: SharedData.Status.Pending, Label: "Pending"),
+        (Value: SharedData.Status.Approved, Label: "Confirmed"),
+        (Value: SharedData.Status.CheckedIn, Label: "Checked in"),
+        (Value: SharedData.Status.Completed, Label: "Completed"),
+        (Value: SharedData.Status.Cancelled, Label: "Cancelled")
+    };
+    var active = statuses.Any(s => s.Value.Equals(requested, StringComparison.OrdinalIgnoreCase)) ? requested : SharedData.Status.Approved;
 }
 
+<nav class="v-tabs" aria-label="Filter by status">
+    @foreach (var s in statuses)
+    {
+        <a asp-area="Admin" asp-controller="Booking" asp-action="Index" asp-route-status="@s.Value"
+           aria-current="@(s.Value.Equals(active, StringComparison.OrdinalIgnoreCase) ? "page" : null)">@s.Label</a>
+    }
+</nav>
 
-<div class="d-flex justify-content-end	 pb-4 pt-2">
-	<ul class="list-group list-group-horizontal-sm">
-		
-		<a style="text-decoration:none;" 
-		asp-area="@DefaultRoles.Admin" asp-controller="Booking" asp-action="Index" asp-route-status="@SharedData.Status.Pending">
-		<li style="background-color:transparent;color:white" class="list-group-item @pending">@SharedData.Status.Pending</li>
-		</a>
-
-		<a style="text-decoration:none" asp-area="@DefaultRoles.Admin" 
-		asp-controller="Booking" asp-action="Index" 
-		asp-route-status="@SharedData.Status.Approved">
-		<li style="background-color:transparent;color:white" class="list-group-item @approved">@SharedData.Status.Approved</li>
-		</a>
-
-		<a style="text-decoration:none" asp-area="@DefaultRoles.Admin"
-		   asp-controller="Booking" asp-action="Index"
-		   asp-route-status="@SharedData.Status.CheckedIn">
-		<li style="background-color:transparent;color:white" class="list-group-item @checkedIn">@SharedData.Status.CheckedIn</li>
-		</a>
-
-		<a style="text-decoration:none" asp-area="@DefaultRoles.Admin"
-		   asp-controller="Booking" asp-action="Index"
-		   asp-route-status="@SharedData.Status.Completed">
-		<li style="background-color:transparent;color:white" class="list-group-item @completed">@SharedData.Status.Completed</li>
-		</a>
-
-		<a style="text-decoration:none" asp-area="@DefaultRoles.Admin"
-		   asp-controller="Booking" asp-action="Index"
-		   asp-route-status="@SharedData.Status.Cancelled">
-		<li style="background-color:transparent;color:white" class="list-group-item @cancelled">@SharedData.Status.Cancelled</li>
-		</a>
-
-	</ul>
+<div class="v-card p-3">
+    <div class="table-responsive">
+        <table id="tblBookings" class="table table-hover w-100" data-status="@active" data-url="@Url.Action("GetAllJson", "Booking", new { area = "Admin" })">
+            <thead>
+                <tr>
+                    <th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th>Status</th><th>Check-in</th><th>Nights</th><th>Total</th><th><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
 </div>
 
-<table id="tblBookings" class="table table-hover">
-	<thead class="table-dark">
-		<tr>
-			<th>Id</th>
-			<th>Name</th>
-			<th>Phone</th>
-			<th>Email</th>
-			<th>Status</th>
-			<th>Check In Date</th>
-			<th>Nights</th>
-			<th>Total</th>
-			<th>Actions</th>
-
-		</tr>
-	</thead>
-
-	<tbody>
-
-	</tbody>
-</table>
-
-
-
-
 @section Styles {
-	<link rel="stylesheet" href="https://cdn.datatables.net/2.3.6/css/dataTables.dataTables.css" />
+    <link rel="stylesheet" href="~/lib/datatables/dataTables.bootstrap5.min.css" />
 }
 
 @section Scripts {
-
-	<script src="https://cdn.datatables.net/2.3.6/js/dataTables.js" asp-append-version="true"></script>
-	<script src="~/js/bookingsdatatable.js"></script>
-
-	<script>
-		$(document).ready(function () {
-			$('#tblBookings').DataTable();
-		});	
-	</script>
-
+    <script src="~/lib/datatables/dataTables.min.js"></script>
+    <script src="~/lib/datatables/dataTables.bootstrap5.min.js"></script>
+    <script src="~/js/bookings-table.js" asp-append-version="true"></script>
 }
-
-
-

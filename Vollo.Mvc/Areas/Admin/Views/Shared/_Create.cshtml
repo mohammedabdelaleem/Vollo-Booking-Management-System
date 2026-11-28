@@ -1,9 +1,5 @@
-﻿@model AreaControllerActionVm
+@model AreaControllerActionVm
 
-<a class="btn btn-success shadow"
-   style="position:fixed; bottom:25px; right:20px; font-weight:bolder; font-size:20px; border-radius:6px;"
-   asp-area="@Model.Area"
-   asp-controller="@Model.Controller"
-   asp-action="@Model.Action">
-    ➕ Add New
+<a class="btn btn-primary" asp-area="@Model.Area" asp-controller="@Model.Controller" asp-action="@Model.Action">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i> Add new
 </a>

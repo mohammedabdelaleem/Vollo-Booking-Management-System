@@ -1,0 +1,6 @@
+<script src="~/lib/ckeditor5/ckeditor.js"></script>
+<script>
+    ClassicEditor.create(document.querySelector("[data-editor]"), {
+        toolbar: ["heading", "|", "bold", "italic", "link", "bulletedList", "numberedList", "|", "undo", "redo"]
+    }).catch(function (error) { console.error(error); });
+</script>

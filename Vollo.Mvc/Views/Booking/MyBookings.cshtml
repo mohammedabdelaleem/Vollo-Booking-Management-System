@@ -1,0 +1,49 @@
+@model List<Booking>
+@{
+    ViewData["Title"] = "My bookings";
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<div class="container v-page">
+    <h1 class="v-page-title mb-4">My bookings</h1>
+
+    @if (Model.Count == 0)
+    {
+        <div class="v-empty">
+            <i class="bi bi-calendar2" aria-hidden="true"></i>
+            <p class="mt-2">You haven't booked a villa yet.</p>
+            <a class="btn btn-primary" asp-area="" asp-controller="Home" asp-action="Index">Browse villas</a>
+        </div>
+    }
+    else
+    {
+        <div class="d-grid gap-3">
+            @foreach (var booking in Model)
+            {
+                <article class="v-card p-3">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-sm-3 col-lg-2">
+                            <img class="v-cover" alt="" loading="lazy"
+                                 src="@Url.Content($"~/Uploads/Villa/{(string.IsNullOrEmpty(booking.Villa?.ImageUrl) ? "x.png" : booking.Villa.ImageUrl)}")"
+                                 data-fallback="@Url.Content("~/Uploads/Images/x.png")" />
+                        </div>
+                        <div class="col-sm-9 col-lg-6">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <h2 class="h5 mb-0">@booking.Villa?.Name</h2>
+                                <partial name="_StatusPill" model="@booking.Status" />
+                            </div>
+                            <p class="mb-0 text-muted">
+                                @booking.CheckInDate.ToString("MMM d", invariant) to @booking.CheckOutDate.ToString("MMM d, yyyy", invariant),
+                                @booking.Nights @(booking.Nights == 1 ? "night" : "nights"). Booking #@booking.Id
+                            </p>
+                        </div>
+                        <div class="col-6 col-lg-2"><span class="v-price">@booking.TotalCost.ToString("C0")</span></div>
+                        <div class="col-6 col-lg-2 text-end">
+                            <a class="btn btn-quiet" asp-area="" asp-controller="Booking" asp-action="Details" asp-route-id="@booking.Id">View booking</a>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</div>
