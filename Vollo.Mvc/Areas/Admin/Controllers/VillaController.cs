@@ -38,6 +38,10 @@ public class VillaController(
 	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> Save(Villa item, IFormFile? file, CancellationToken cancellationToken = default)
 	{
+		// Admin uploads are checked too: an admin account can be stolen or tricked. #LEARN-03
+		if (file != null && await ImageRules.DetectExtensionAsync(file, cancellationToken) is null)
+			ModelState.AddModelError("file", ImageRules.ErrorMessage);
+
 		if (!ModelState.IsValid)
 		{
 			return View(nameof(Edit), item);
@@ -59,13 +63,17 @@ public class VillaController(
 			}
 			else  // update
 			{
+				// SECURITY - The current image name comes from the DATABASE. The posted
+				// hidden "ImageUrl" field can be edited, and was used to delete files. #LEARN-03
+				var currentImage = await _unitIfWork.Villa.GetImageFileAsync(item.Id, cancellationToken);
+
 				if (file != null)
 				{
-					item.ImageUrl = await _fileService.UploadImageAsync(file, "Villa", item.ImageUrl, cancellationToken);
+					item.ImageUrl = await _fileService.UploadImageAsync(file, "Villa", currentImage, cancellationToken);
 				}
 				else
 				{
-					item.ImageUrl = await _unitIfWork.Villa.GetImageFileAsync(item.Id, cancellationToken);
+					item.ImageUrl = currentImage;
 				}
 				TempData["success"] = "Villa Has Updated Successfuly";
 			}

@@ -52,7 +52,7 @@
                  src="@Url.Content($"~/Uploads/Villa/{(string.IsNullOrEmpty(Model.ImageUrl) ? "x.png" : Model.ImageUrl)}")"
                  data-fallback="@Url.Content("~/Uploads/Images/x.png")" />
             <input type="file" name="file" id="villaImage" class="form-control" accept=".jpg,.jpeg,.png,.gif,.webp" data-preview="villaPreview" />
-            <div class="form-text">A landscape photo (3:2) looks best.</div>
+            <div class="form-text">A landscape photo (3:2) looks best. JPG, PNG, GIF or WebP, up to 5 MB.</div>
         </div>
     </div>
     <div class="col-12 d-flex gap-2">
