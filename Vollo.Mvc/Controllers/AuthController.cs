@@ -67,11 +67,26 @@ public class AuthController
 		if (result.Succeeded)
 		{
 
-			// Assign role
-			var selectedRole = !string.IsNullOrWhiteSpace(model.RegisterReq.Role)
-				? model.RegisterReq.Role
-				: DefaultRoles.Member;
+			// SECURITY - Never trust a role that comes from the browser.
+			// Problem: the role dropdown is only *shown* to admins, but hiding an input in a view
+			// protects nothing. Anyone can add "RegisterReq.Role=Admin" to the POST request
+			// (with dev tools, curl or Postman) and model binding will accept it.
+			// This is called "over-posting" or "mass assignment".
+			// Fix: decide on the SERVER. The posted role is used only when the current user is
+			// already an Admin. Everybody else always becomes a Member.
+			// We also stop creating roles that don't exist, because a request must never
+			// be able to invent new roles. #LEARN-01
+			var selectedRole = DefaultRoles.Member;
 
+			if (User.IsInRole(DefaultRoles.Admin) && !string.IsNullOrWhiteSpace(model.RegisterReq.Role))
+			{
+				var requestedRole = model.RegisterReq.Role;
+
+				if (await _roleManager.Roles.AnyAsync(x => x.Name == requestedRole && !x.IsDeleted, cancellationToken))
+					selectedRole = requestedRole;
+			}
+
+			// The built-in Member role is created if the database doesn't have it yet. #LEARN-01
 			if (!await _roleManager.RoleExistsAsync(selectedRole))
 				await _roleManager.CreateAsync(new ApplicationRole { Name = selectedRole });
 
