@@ -32,6 +32,11 @@ public class AuthController
 	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> Register(RegisterVm model,IFormFile? file, string returnUrl = null, CancellationToken cancellationToken = default)
 	{
+		// Validate the photo before creating anything, so the user gets a normal form
+		// error instead of a crash. #LEARN-03
+		if (file != null && await ImageRules.DetectExtensionAsync(file, cancellationToken) is null)
+			ModelState.AddModelError("file", ImageRules.ErrorMessage);
+
 		if (!ModelState.IsValid)
 		{
 			model.Roles = await _roleManager.Roles.Where(x => !x.IsDeleted).ToListAsync(cancellationToken);
