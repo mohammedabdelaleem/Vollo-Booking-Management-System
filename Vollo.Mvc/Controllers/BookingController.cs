@@ -8,7 +8,8 @@ namespace Vollo.Mvc.Controllers;
 
 [Authorize]
 public class BookingController(IUnitOfWork unitOfWork,
-        UserManager<ApplicationUser> userManager) : Controller
+        UserManager<ApplicationUser> userManager,
+        ILogger<BookingController> logger) : Controller
 {
   private readonly IUnitOfWork _unitOfWork = unitOfWork;
   private readonly UserManager<ApplicationUser> _userManager = userManager;
@@ -219,23 +220,48 @@ public class BookingController(IUnitOfWork unitOfWork,
     if (booking is null || !CanAccess(booking))
       return NotFound();
 
-    if (booking.Status == SharedData.Status.Pending)
+    // SECURITY - Reaching the "success" URL doesn't prove that money arrived.
+    // Problem: anyone can type /Booking/BookingConfirmation?bookingId=5 by hand, and the
+    // page always said "confirmed", even when nothing was paid.
+    // Fix: ask Stripe for the payment status, then choose the page from the booking's
+    // real status. #LEARN-06
+    if (booking.Status == SharedData.Status.Pending && !string.IsNullOrEmpty(booking.StripeSessionId))
     {
-      // this is a pending order we need to confirm if the payment is successful
-
-      // Stripe Config
-      var service = new SessionService();
-      Session session = service.Get(booking.StripeSessionId);
-
-      if (session.PaymentStatus.ToLower() == "paid")
+      try
       {
-        await _unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Approved, cancellationToken: cancellationToken);
-        await _unitOfWork.Booking.UpdateStipePaymentIDs(booking.Id, session.Id, session.PaymentIntentId);
-        await _unitOfWork.CompleteAsync();
+        // The session id is read from OUR database, not from the URL, so a guest can't
+        // point us at another payment. #LEARN-06
+        var service = new SessionService();
+        Session session = await service.GetAsync(booking.StripeSessionId, cancellationToken: cancellationToken);
+
+        if (string.Equals(session.PaymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
+        {
+          await _unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Approved, cancellationToken: cancellationToken);
+          await _unitOfWork.Booking.MarkAsPaid(booking.Id, session.PaymentIntentId, cancellationToken);
+          await _unitOfWork.CompleteAsync(cancellationToken);
+          booking.Status = SharedData.Status.Approved;
+        }
+      }
+      // Stripe.net throws StripeException when Stripe answers with an error. If Stripe
+      // can't be reached at all, you can get HttpRequestException, or TaskCanceledException
+      // on a timeout. The last check lets a request the visitor cancelled stop normally. #LEARN-06
+      catch (Exception ex) when (ex is Stripe.StripeException or HttpRequestException or TaskCanceledException
+          && !cancellationToken.IsCancellationRequested)
+      {
+        // If Stripe can't be reached, we don't know the result, so we don't claim
+        // success. The booking stays Pending. #LEARN-06
+        logger.LogError(ex, "Couldn't check the payment for booking {BookingId}", booking.Id);
       }
     }
 
-    return View(bookingId);
+    // Only these statuses mean "paid and confirmed". #LEARN-06
+    if (SharedData.Status.IsConfirmed(booking.Status))
+      return View(bookingId);
+
+    if (booking.Status == SharedData.Status.Pending)
+      return View("PaymentPending", bookingId);
+
+    return RedirectToAction(nameof(Details), new { id = bookingId });
   }
 
 
