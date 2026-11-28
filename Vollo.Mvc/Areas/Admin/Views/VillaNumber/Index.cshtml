@@ -26,8 +26,9 @@ else
                         <td data-label="Details"><div class="v-rich">@Html.Raw(item.SpecialDetails)</div></td>
                         <td>
                             <div class="v-actions">
-                                <a class="btn btn-sm btn-quiet" asp-area="Admin" asp-controller="VillaNumber" asp-action="Edit" asp-route-id="@item.VillaNo"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-                                <button type="button" class="btn btn-sm btn-outline-danger" data-delete="VillaNumber" data-id="@item.VillaNo" data-name="villa number @item.VillaNo"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button>
+                                @* Both parts of the composite key are sent: room number and villa. #LEARN-08 *@
+                                <a class="btn btn-sm btn-quiet" asp-area="Admin" asp-controller="VillaNumber" asp-action="Edit" asp-route-id="@item.VillaNo" asp-route-villaId="@item.VillaId"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+                                <button type="button" class="btn btn-sm btn-outline-danger" data-delete="VillaNumber" data-id="@item.VillaNo" data-villa-id="@item.VillaId" data-name="villa number @item.VillaNo"><i class="bi bi-trash" aria-hidden="true"></i> Delete</button>
                             </div>
                         </td>
                     </tr>

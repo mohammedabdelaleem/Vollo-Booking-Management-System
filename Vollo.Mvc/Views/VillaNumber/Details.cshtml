@@ -15,7 +15,7 @@
         {
             <div class="d-flex gap-2 mt-4">
                 <a class="btn btn-quiet" asp-area="Admin" asp-controller="VillaNumber" asp-action="Index">All villa numbers</a>
-                <a class="btn btn-primary" asp-area="Admin" asp-controller="VillaNumber" asp-action="Edit" asp-route-id="@Model.VillaNo">Edit villa number</a>
+                <a class="btn btn-primary" asp-area="Admin" asp-controller="VillaNumber" asp-action="Edit" asp-route-id="@Model.VillaNo" asp-route-villaId="@Model.VillaId">Edit villa number</a>
             </div>
         }
     </div>
