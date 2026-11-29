@@ -37,12 +37,24 @@ public static class DependencyInjection
 
     services.Configure<StripeKeys>(configuration.GetSection(nameof(StripeKeys)));
 
+    // CONFIGURATION - "Fail fast". Outside Development the app refuses to start without a
+    // valid public address. A clear error at startup is better than broken or unsafe
+    // email links found later by your users. #LEARN-10
+    services.AddOptions<AppOptions>()
+                .BindConfiguration(AppOptions.SectionName)
+                .Validate<IHostEnvironment>(
+                    (options, environment) => environment.IsDevelopment() || AppOptions.IsValidBaseUrl(options.BaseUrl),
+                    "App:BaseUrl must be the full public address of the site, such as https://www.example.com")
+                .ValidateOnStart();
+
 
     #region Adding Custome Services
     services.AddTransient<IEmailService, EmailService>();
     services.AddScoped<IFileService, FileService>();
     services.AddScoped<IDashboardService, DashboardService>();
     services.AddScoped<IUnitOfWork, UnitOfWork>();
+    services.AddScoped<IBookingPayments, BookingPayments>(); // #LEARN-12
+    services.AddSingleton<IAppLinks, AppLinks>(); // #LEARN-10
     #endregion
 
 

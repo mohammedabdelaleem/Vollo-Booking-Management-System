@@ -51,6 +51,13 @@ public class BookingRepository : GenericRepository<Booking>, IBookingRepository
   }
 
 
+  public async Task AssignRoom(int bookingId, int villaNumber, CancellationToken cancellationToken = default)
+  {
+    if (await _context.Bookings.FirstOrDefaultAsync(x => x.Id == bookingId, cancellationToken) is { } bookingDb)
+      bookingDb.VillaNumber = villaNumber;
+  }
+
+
   // One method, one meaning: "the money arrived". #LEARN-06
   public async Task MarkAsPaid(int bookingId, string? paymentIntentId, CancellationToken cancellationToken = default)
   {

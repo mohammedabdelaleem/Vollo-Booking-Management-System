@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Stripe.Checkout;
+using System.Data;
+using System.Data.Common;
 using Tickify.Utilities.Extensions;
 
 namespace Vollo.Mvc.Controllers;
@@ -9,6 +11,8 @@ namespace Vollo.Mvc.Controllers;
 [Authorize]
 public class BookingController(IUnitOfWork unitOfWork,
         UserManager<ApplicationUser> userManager,
+        IBookingPayments payments,
+        IAppLinks links,
         ILogger<BookingController> logger) : Controller
 {
   private readonly IUnitOfWork _unitOfWork = unitOfWork;
@@ -44,16 +48,9 @@ public class BookingController(IUnitOfWork unitOfWork,
     if (!CanAccess(booking))
       return NotFound();
 
-    // todo : recheck the condition
-    if (booking.VillaNumber != 0 && booking.Status == SharedData.Status.Approved)
-    {
-
-      var availableVillaNumbersIds = await AssignAvailableVillaNumberByVilla(booking.VillaId, cancellationToken);
-
-      booking.VillaNumbers = await _unitOfWork.VillaNumber.GetAllAsync(
-        x => x.VillaId == booking.VillaId && availableVillaNumbersIds.Any(a => a == x.VillaNo)
-      );
-    }
+    // The room list is needed only when an admin is about to check a guest in. #LEARN-15
+    if (User.IsInRole(DefaultRoles.Admin) && BookingRules.CanCheckIn(booking.Status))
+      booking.VillaNumbers = await GetRoomsForCheckInAsync(booking, cancellationToken);
 
 
     return View(booking);
@@ -75,7 +72,7 @@ public class BookingController(IUnitOfWork unitOfWork,
     if (villa is null)
       return NotFound();
 
-    if (!IsValidStay(checkInDate, nights))
+    if (!BookingRules.IsValidStay(checkInDate, nights))
     {
       TempData["error"] = "Please choose your dates again.";
       return RedirectToAction("Index", "Home");
@@ -111,7 +108,7 @@ public class BookingController(IUnitOfWork unitOfWork,
       CancellationToken cancellationToken = default)
   {
     // SECURITY - Re-check everything on the server. The browser's checks can be skipped. #LEARN-02
-    if (!ModelState.IsValid || !IsValidStay(request.CheckInDate, request.Nights))
+    if (!ModelState.IsValid || !BookingRules.IsValidStay(request.CheckInDate, request.Nights))
     {
       TempData["error"] = "Please check your details and dates, then try again.";
       return RedirectToAction("Index", "Home");
@@ -141,39 +138,72 @@ public class BookingController(IUnitOfWork unitOfWork,
       Status = SharedData.Status.Pending
     };
 
-    using var transaction = await _unitOfWork.DbContext.Database.BeginTransactionAsync(cancellationToken);
+    // If this guest went back from Stripe and is trying again, free their old hold first,
+    // or they could block themselves out of the last room. #LEARN-11
+    await ReleaseOwnHoldsAsync(booking, cancellationToken);
 
-    var villaRooms = await _unitOfWork.VillaNumber.GetAllAsync(x => x.VillaId == villa.Id, cancellationToken: cancellationToken);
-    var bookedVillas = await _unitOfWork.Booking.GetAllAsync(
-        x => x.Status == SharedData.Status.CheckedIn || x.Status == SharedData.Status.Approved,
-        cancellationToken: cancellationToken);
+    // One account must not be able to hold every room without paying. #LEARN-11
+    var userId = booking.UserId;
+    var holdCutoff = DateTime.UtcNow.AddMinutes(-BookingRules.HoldMinutes);
+    var unpaidHolds = await _unitOfWork.Booking.CountAsync(
+        x => x.UserId == userId && x.Status == SharedData.Status.Pending && x.BookingDate > holdCutoff, cancellationToken);
 
-    // check availability
-    var availableRoom = SharedData.FindAvailableRoomForAllNights(
-        villa.Id, villaRooms, bookedVillas, booking.CheckInDate, booking.Nights);
-
-    if (availableRoom == null)
+    if (unpaidHolds >= BookingRules.MaxUnpaidHoldsPerUser)
     {
-      TempData["error"] = "Rooms Have Been Sold Out!";
-      return RedirectToAction(nameof(FinalizeBooking), new
-      {
-        villaId = villa.Id,
-        nights = booking.Nights,
-        checkInDate = booking.CheckInDate.ToString("yyyy-MM-dd")
-      });
+      TempData["error"] = "You have several unpaid bookings. Pay for one, or wait a little and try again.";
+      return RedirectToAction(nameof(MyBookings));
     }
 
-    booking.VillaNumber = availableRoom.VillaNo;
+    var retryValues = new
+    {
+      villaId = villa.Id,
+      nights = booking.Nights,
+      checkInDate = booking.CheckInDate.ToString("yyyy-MM-dd")
+    };
 
-    // save booking inside transaction
-    await _unitOfWork.Booking.SaveAsync(booking, User?.Identity?.Name ?? "system", cancellationToken);
-    await _unitOfWork.CompleteAsync(cancellationToken);
+    try
+    {
+      // BUG - Double booking (a "race condition").
+      // Problem: only PAID bookings made a room busy. Two guests could both see the last
+      // room as free, both pay, and get the same room.
+      // Fix, part 1: a Pending booking now holds its room for a short time.
+      // Fix, part 2: "check, then insert" must happen as one step. A SERIALIZABLE
+      // transaction tells SQL Server that no other request may change what we just read
+      // until we commit. A normal transaction (Read Committed) doesn't promise that.
+      // If two requests collide, SQL Server stops one of them with an error. #LEARN-11
+      using var transaction = await _unitOfWork.DbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
-    await transaction.CommitAsync(cancellationToken);
+      var villaRooms = await _unitOfWork.VillaNumber.GetAllAsync(x => x.VillaId == villa.Id, cancellationToken: cancellationToken);
+      var busyBookings = await _unitOfWork.Booking.GetAllAsync(
+          BookingRules.HoldingRooms(DateTime.UtcNow, villa.Id), cancellationToken: cancellationToken);
+
+      // check availability
+      var availableRoom = SharedData.FindAvailableRoomForAllNights(
+          villa.Id, villaRooms, busyBookings, booking.CheckInDate, booking.Nights);
+
+      if (availableRoom == null)
+      {
+        TempData["error"] = "Rooms Have Been Sold Out!";
+        return RedirectToAction(nameof(FinalizeBooking), retryValues);
+      }
+
+      booking.VillaNumber = availableRoom.VillaNo;
+
+      // save booking inside transaction
+      await _unitOfWork.Booking.SaveAsync(booking, User?.Identity?.Name ?? "system", cancellationToken);
+      await _unitOfWork.CompleteAsync(cancellationToken);
+
+      await transaction.CommitAsync(cancellationToken);
+    }
+    catch (Exception ex) when (IsDatabaseConflict(ex))
+    {
+      logger.LogWarning(ex, "Booking for villa {VillaId} collided with another request or failed to save", villa.Id);
+      TempData["error"] = "We couldn't reserve the room just now. Please try again.";
+      return RedirectToAction(nameof(FinalizeBooking), retryValues);
+    }
 
     // Stripe payment
-    var domain = $"{Request.Scheme}://{Request.Host.Value}/";
-
+    // The return addresses come from our configuration, not from the Host header. #LEARN-10
     var options = new SessionCreateOptions
     {
       LineItems = new List<SessionLineItemOptions>
@@ -195,19 +225,34 @@ public class BookingController(IUnitOfWork unitOfWork,
             }
         },
       Mode = "payment",
-      SuccessUrl = domain + $"Booking/BookingConfirmation?bookingId={booking.Id}",
-      CancelUrl = domain + $"Booking/FinalizeBooking?villaId={booking.VillaId}&nights={booking.Nights}&checkInDate={booking.CheckInDate:yyyy-MM-dd}"
+      // Checkout closes before the room hold ends. #LEARN-11
+      ExpiresAt = DateTime.UtcNow.AddMinutes(BookingRules.CheckoutMinutes),
+      SuccessUrl = links.Absolute(Request, $"Booking/BookingConfirmation?bookingId={booking.Id}"),
+      CancelUrl = links.Absolute(Request, $"Booking/FinalizeBooking?villaId={booking.VillaId}&nights={booking.Nights}&checkInDate={booking.CheckInDate:yyyy-MM-dd}")
     };
 
-    var service = new SessionService();
-    var session = service.Create(options);
+    Session session;
+    try
+    {
+      session = await new SessionService().CreateAsync(options, cancellationToken: cancellationToken);
+    }
+    catch (Exception ex) when (BookingPayments.IsStripeFailure(ex, cancellationToken))
+    {
+      // Without a payment page the guest can't pay, so give the room back at once. #LEARN-11
+      logger.LogError(ex, "Couldn't start checkout for booking {BookingId}", booking.Id);
+      await _unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Cancelled, cancellationToken: cancellationToken);
+      await _unitOfWork.CompleteAsync(cancellationToken);
+
+      TempData["error"] = "We couldn't open the payment page. You haven't been charged. Please try again.";
+      return RedirectToAction(nameof(FinalizeBooking), retryValues);
+    }
 
     await _unitOfWork.Booking.UpdateStipePaymentIDs(
-        booking.Id, session.Id, session.PaymentIntentId);
+        booking.Id, session.Id, session.PaymentIntentId, cancellationToken);
 
     await _unitOfWork.CompleteAsync(cancellationToken);
 
-    Response.Headers.Add("Location", session.Url);
+    Response.Headers.Location = session.Url;
     return new StatusCodeResult(303);
   }
 
@@ -234,19 +279,13 @@ public class BookingController(IUnitOfWork unitOfWork,
         var service = new SessionService();
         Session session = await service.GetAsync(booking.StripeSessionId, cancellationToken: cancellationToken);
 
-        if (string.Equals(session.PaymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
-        {
-          await _unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Approved, cancellationToken: cancellationToken);
-          await _unitOfWork.Booking.MarkAsPaid(booking.Id, session.PaymentIntentId, cancellationToken);
-          await _unitOfWork.CompleteAsync(cancellationToken);
-          booking.Status = SharedData.Status.Approved;
-        }
+        // The same code runs when the Stripe webhook reports the payment. #LEARN-12
+        await payments.ApplySessionAsync(booking, session, cancellationToken);
       }
       // Stripe.net throws StripeException when Stripe answers with an error. If Stripe
       // can't be reached at all, you can get HttpRequestException, or TaskCanceledException
-      // on a timeout. The last check lets a request the visitor cancelled stop normally. #LEARN-06
-      catch (Exception ex) when (ex is Stripe.StripeException or HttpRequestException or TaskCanceledException
-          && !cancellationToken.IsCancellationRequested)
+      // on a timeout. A request the visitor cancelled is allowed to stop normally. #LEARN-06
+      catch (Exception ex) when (BookingPayments.IsStripeFailure(ex, cancellationToken))
       {
         // If Stripe can't be reached, we don't know the result, so we don't claim
         // success. The booking stays Pending. #LEARN-06
@@ -261,6 +300,10 @@ public class BookingController(IUnitOfWork unitOfWork,
     if (booking.Status == SharedData.Status.Pending)
       return View("PaymentPending", bookingId);
 
+    // Rare case: the money arrived, but the room was no longer free. #LEARN-11
+    if (booking.Status == SharedData.Status.Cancelled && booking.IsPaymentSuccessful)
+      TempData["error"] = "Your payment arrived, but this booking is cancelled. Please contact us about a refund.";
+
     return RedirectToAction(nameof(Details), new { id = bookingId });
   }
 
@@ -271,55 +314,70 @@ public class BookingController(IUnitOfWork unitOfWork,
       User.IsInRole(DefaultRoles.Admin) || booking.UserId == User.GetUserId();
 
 
-  // One shared rule for both the GET and POST actions, so they can't drift apart. #LEARN-02
-  // The latest date matters too: AddDays on 31 Dec 9999 throws an exception. #LEARN-02
-  private static bool IsValidStay(DateOnly checkInDate, int nights) =>
-      checkInDate >= DateOnly.FromDateTime(DateTime.Today) &&
-      checkInDate <= DateOnly.FromDateTime(DateTime.Today).AddYears(2) &&
-      nights is >= 1 and <= BookingRequestVm.MaxNights;
+  // "DbException" is the database's own error. EF Core sometimes wraps it. #LEARN-11
+  private static bool IsDatabaseConflict(Exception ex) =>
+      ex is DbException or DbUpdateException || ex.InnerException is DbException or DbUpdateException;
 
 
-  // A public method on a controller is reachable by URL. This one is only a helper,
-  // so it is private: users can't call it to list a villa's free rooms. #LEARN-04
-  private async Task<List<int>> AssignAvailableVillaNumberByVilla(int villaId, CancellationToken cancellationToken = default)
+  private async Task ReleaseOwnHoldsAsync(Booking next, CancellationToken cancellationToken)
   {
+    var mine = await _unitOfWork.Booking.GetAllAsync(
+        x => x.UserId == next.UserId && x.VillaId == next.VillaId && x.Status == SharedData.Status.Pending,
+        cancellationToken: cancellationToken);
 
-    var villaNumbersIds = (await _unitOfWork.VillaNumber.GetAllAsync(x => x.VillaId == villaId, cancellationToken: cancellationToken)).Select(x => x.VillaNo).ToList();
-
-    var checkedInVillaNumbersIds = (await _unitOfWork.Booking.GetAllAsync(
-        x => x.VillaId == villaId && x.Status == SharedData.Status.CheckedIn && x.VillaNumber != 0))
-        .Select(x => x.VillaNumber).ToList();
-
-    List<int> availableVillaNumbers = [];
-
-    foreach (var id in villaNumbersIds)
+    foreach (var old in mine.Where(x => x.CheckInDate < next.CheckOutDate && x.CheckOutDate > next.CheckInDate))
     {
-      if (!checkedInVillaNumbersIds.Contains(id))
-      {
-        availableVillaNumbers.Add(id);
-      }
+      // Cancel only after Stripe confirms the old payment page is closed. #LEARN-11
+      if (await payments.TryCloseCheckoutAsync(old.StripeSessionId, cancellationToken))
+        await _unitOfWork.Booking.UpdateStatus(old.Id, SharedData.Status.Cancelled, cancellationToken: cancellationToken);
     }
-    return availableVillaNumbers;
+
+    await _unitOfWork.CompleteAsync(cancellationToken);
+  }
+
+
+  // Rooms of this villa that no other guest is using, or is due to use, on these dates. #LEARN-15
+  private async Task<List<VillaNumber>> GetRoomsForCheckInAsync(Booking booking, CancellationToken cancellationToken)
+  {
+    var rooms = await _unitOfWork.VillaNumber.GetAllAsync(x => x.VillaId == booking.VillaId, cancellationToken: cancellationToken);
+
+    var others = await _unitOfWork.Booking.GetAllAsync(
+        x => x.VillaId == booking.VillaId && x.Id != booking.Id &&
+             (x.Status == SharedData.Status.CheckedIn || x.Status == SharedData.Status.Approved),
+        cancellationToken: cancellationToken);
+
+    return rooms.Where(room => !others.Any(other =>
+        other.VillaNumber == room.VillaNo &&
+        (other.Status == SharedData.Status.CheckedIn ||
+         (other.CheckInDate < booking.CheckOutDate && other.CheckOutDate > booking.CheckInDate))))
+      .ToList();
   }
 
 
   // [HttpPost] alone doesn't stop forged forms. The token check does. #LEARN-05
+  // These actions take only the values they need. The old code accepted a whole Booking. #LEARN-02
   [HttpPost]
   [ValidateAntiForgeryToken]
   [Authorize(Roles = DefaultRoles.Admin)]
-  public async Task<IActionResult> CheckIn(Booking booking, CancellationToken cancellationToken = default)
+  public async Task<IActionResult> CheckIn(int id, int villaNumber, CancellationToken cancellationToken = default)
   {
-    if (booking.VillaNumber == 0)
-    {
-      TempData["error"] = "Villa Number Is Not Valid";
-      return RedirectToAction(nameof(Details), new { id = booking.Id });
-    }
+    var booking = await _unitOfWork.Booking.GetAsync(x => x.Id == id, cancellationToken: cancellationToken);
+    if (booking is null)
+      return NotFound();
 
-    await _unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.CheckedIn, booking.VillaNumber, cancellationToken: cancellationToken);
+    // Check the status stored in the database before changing it. #LEARN-15
+    if (!BookingRules.CanCheckIn(booking.Status))
+      return Refuse(id, "Only a confirmed booking can be checked in.");
+
+    // The room must belong to this villa and be free. The posted number isn't trusted. #LEARN-15
+    if (!(await GetRoomsForCheckInAsync(booking, cancellationToken)).Any(x => x.VillaNo == villaNumber))
+      return Refuse(id, "Villa Number Is Not Valid");
+
+    await _unitOfWork.Booking.UpdateStatus(id, SharedData.Status.CheckedIn, villaNumber, cancellationToken: cancellationToken);
     await _unitOfWork.CompleteAsync(cancellationToken);
 
     TempData["success"] = "Booking Updated Successfuly";
-    return RedirectToAction(nameof(Details), new { id = booking.Id });
+    return RedirectToAction(nameof(Details), new { id });
   }
 
 
@@ -328,13 +386,20 @@ public class BookingController(IUnitOfWork unitOfWork,
   [HttpPost]
   [ValidateAntiForgeryToken]
   [Authorize(Roles = DefaultRoles.Admin)]
-  public async Task<IActionResult> CheckOut(Booking booking, CancellationToken cancellationToken = default)
+  public async Task<IActionResult> CheckOut(int id, CancellationToken cancellationToken = default)
   {
-    await _unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Completed, booking.VillaNumber, cancellationToken: cancellationToken);
+    var booking = await _unitOfWork.Booking.GetAsync(x => x.Id == id, cancellationToken: cancellationToken);
+    if (booking is null)
+      return NotFound();
+
+    if (!BookingRules.CanCheckOut(booking.Status))
+      return Refuse(id, "Only a checked-in booking can be checked out.");
+
+    await _unitOfWork.Booking.UpdateStatus(id, SharedData.Status.Completed, cancellationToken: cancellationToken);
     await _unitOfWork.CompleteAsync(cancellationToken);
 
     TempData["success"] = "Booking Completed Successfuly";
-    return RedirectToAction(nameof(Details), new { id = booking.Id });
+    return RedirectToAction(nameof(Details), new { id });
   }
 
 
@@ -342,13 +407,35 @@ public class BookingController(IUnitOfWork unitOfWork,
   [HttpPost]
   [ValidateAntiForgeryToken]
   [Authorize(Roles = DefaultRoles.Admin)]
-  public async Task<IActionResult> Cancel(Booking booking, CancellationToken cancellationToken = default)
+  public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken = default)
   {
-    await _unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Cancelled, default, cancellationToken: cancellationToken);
+    var booking = await _unitOfWork.Booking.GetAsync(x => x.Id == id, cancellationToken: cancellationToken);
+    if (booking is null)
+      return NotFound();
+
+    if (!BookingRules.CanCancel(booking.Status))
+      return Refuse(id, "This booking can't be cancelled.");
+
+    // An unpaid checkout page must be closed, or the guest could still pay it. #LEARN-11
+    if (!booking.IsPaymentSuccessful && booking.Status == SharedData.Status.Pending &&
+        !await payments.TryCloseCheckoutAsync(booking.StripeSessionId, cancellationToken))
+      return Refuse(id, "Stripe couldn't close this checkout. Check the payment in Stripe, then try again.");
+
+    await _unitOfWork.Booking.UpdateStatus(id, SharedData.Status.Cancelled, cancellationToken: cancellationToken);
     await _unitOfWork.CompleteAsync(cancellationToken);
 
-    TempData["success"] = "Booking Cancelled Successfuly";
-    return RedirectToAction(nameof(Details), new { id = booking.Id });
+    // Refunds move real money and depend on your refund policy, so a person does them.
+    TempData["success"] = booking.IsPaymentSuccessful
+        ? "Booking cancelled. It was paid: issue the refund in your Stripe dashboard."
+        : "Booking Cancelled Successfuly";
+    return RedirectToAction(nameof(Details), new { id });
+  }
+
+
+  private IActionResult Refuse(int id, string message)
+  {
+    TempData["error"] = message;
+    return RedirectToAction(nameof(Details), new { id });
   }
 
 
