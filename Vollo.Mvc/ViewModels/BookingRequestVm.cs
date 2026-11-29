@@ -8,7 +8,7 @@ namespace Vollo.Mvc.ViewModels;
 // server calculates everything else. #LEARN-02
 public class BookingRequestVm
 {
-	public const int MaxNights = 10; // same limit as the "Nights" list on the home page
+	public const int MaxNights = BookingRules.MaxNights; // same limit as the "Nights" list on the home page
 
 	[Required]
 	public int VillaId { get; set; }
