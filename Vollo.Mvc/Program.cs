@@ -40,6 +40,8 @@ app.UseAuthorization();
 
 app.UseSession();
 
+app.MapHealthChecks("/health"); // #LEARN-19
+
 app.MapControllerRoute(
 	name: "admin",
 	pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}");

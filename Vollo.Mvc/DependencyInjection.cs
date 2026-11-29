@@ -1,4 +1,6 @@
-﻿namespace Vollo.Mvc;
+﻿using Microsoft.AspNetCore.DataProtection;
+
+namespace Vollo.Mvc;
 
 public static class DependencyInjection
 {
@@ -21,6 +23,17 @@ public static class DependencyInjection
 
     services.AddAuthConfig(configuration);
     services.AddAuthRateLimit(); // #LEARN-17
+
+    // DEPLOYMENT - A hosting service or monitor calls /health to ask "are you alive?". It
+    // checks that the app answers, not that the database works. #LEARN-19
+    services.AddHealthChecks();
+
+    // DEPLOYMENT - "Data protection keys" encrypt login cookies, anti-forgery tokens and
+    // email-link tokens. If a server loses the keys on restart or redeploy, everyone is
+    // signed out and old links stop working. Point this to a folder that survives. #LEARN-19
+    var keysPath = configuration["DataProtection:KeysPath"];
+    if (!string.IsNullOrWhiteSpace(keysPath))
+      services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
     services
         .AddSessionConfig()
