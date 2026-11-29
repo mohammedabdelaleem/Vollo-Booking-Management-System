@@ -1,0 +1,20 @@
+# CI (Continuous Integration): GitHub builds the project on every push and pull request,
+# so a compile error is found before it reaches the server. #LEARN-19
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet build Vollo.Mvc/Vollo.Mvc.csproj --configuration Release
