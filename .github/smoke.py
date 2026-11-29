@@ -96,8 +96,11 @@ user_id = sql(f"SELECT Id FROM AspNetUsers WHERE Email='{EMAIL}'")[0][0]
 other_id = sql(f"SELECT TOP 1 Id FROM AspNetUsers WHERE Email<>'{EMAIL}'")[0][0]
 
 villa_id = int(sql("SELECT TOP 1 Id FROM Villas ORDER BY Id")[0][0])
-if not sql(f"SELECT VillaNo FROM VillaNumbers WHERE VillaId={villa_id}"):
-    sys.exit("The first seeded villa has no villa numbers, so booking can't be tested.")
+# The seed data has no villa numbers, so give the first villa two rooms.
+for number in (9001, 9002):
+    sql(f"IF NOT EXISTS (SELECT 1 FROM VillaNumbers WHERE VillaId={villa_id} AND VillaNo={number}) "
+        "INSERT INTO VillaNumbers (VillaNo,VillaId,Id,IsAvailable,CreatedBy,CreatedDate) "
+        f"VALUES ({number},{villa_id},0,1,'smoke',SYSUTCDATETIME())")
 rooms = [int(row[0]) for row in sql(f"SELECT VillaNo FROM VillaNumbers WHERE VillaId={villa_id}")]
 price = float(sql(f"SELECT PricePerNight FROM Villas WHERE Id={villa_id}")[0][0])
 sql(f"DELETE FROM Bookings WHERE VillaId={villa_id}")
