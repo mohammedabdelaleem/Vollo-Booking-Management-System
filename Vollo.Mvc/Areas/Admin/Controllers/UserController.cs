@@ -11,7 +11,8 @@ namespace Tickify.Mvc.Areas.Admin.Controllers;
 public class UserController(
 	UserManager<ApplicationUser> userManager,
 	RoleManager<ApplicationRole> roleManager,
-	IFileService fileService) : Controller
+	IFileService fileService,
+	IUnitOfWork unitOfWork) : Controller
 {
 	private readonly UserManager<ApplicationUser> _userManager = userManager;
 	private readonly RoleManager<ApplicationRole> _roleManager = roleManager;
@@ -56,6 +57,13 @@ public class UserController(
 			return RedirectToAction(nameof(Index));
 		}
 
+		// An admin must not remove their own Admin role by accident. #LEARN-18
+		if (user.Id == User.GetUserId() && string.Equals(request.RoleName, DefaultRoles.Admin, StringComparison.OrdinalIgnoreCase))
+		{
+			TempData["error"] = "You can't change your own Admin role.";
+			return RedirectToAction(nameof(Index));
+		}
+
 		// The button is a toggle: remove the role if the user has it, otherwise add it.
 		// Checking first also fixes the old message, which always said "Added". #LEARN-05
 		var hasRole = await _userManager.IsInRoleAsync(user, request.RoleName);
@@ -86,6 +94,15 @@ public class UserController(
 		if (user == null)
 			return View("NotFound");
 
+		// The list hides your own account, but a request can still send your id. #LEARN-18
+		if (user.Id == User.GetUserId())
+		{
+			TempData["error"] = "You can't lock your own account.";
+			return RedirectToAction(nameof(Index));
+		}
+
+		var locking = false;
+
 		if (user.LockoutEnd != null && user.LockoutEnd > DateTime.UtcNow)
 		{
 			//  Unlock
@@ -96,10 +113,17 @@ public class UserController(
 		{
 			//  Lock for  
 			user.LockoutEnd = DateTime.UtcNow.AddDays(180);
+			locking = true;
 			TempData["success"] = "User locked successfully";
 		}
 
 		await _userManager.UpdateAsync(user);
+
+		// Lockout only blocks NEW sign-ins. A new security stamp also ends the sessions that
+		// are already open, at their next check (every 30 minutes by default). #LEARN-18
+		if (locking)
+			await _userManager.UpdateSecurityStampAsync(user);
+
 		return RedirectToAction(nameof(Index));
 	}
 
@@ -112,11 +136,29 @@ public class UserController(
 		if (user == null)
 			return Json(new { success = false, message = "User not found." });
 
-		_fileService.DeleteImage("Users", user.ImageName);
-		var result = await _userManager.DeleteAsync(user);
+		if (user.Id == User.GetUserId())
+			return Json(new { success = false, message = "You can't delete your own account." });
+
+		// Bookings are business records, and they point to their user. #LEARN-18
+		if (await unitOfWork.Booking.IsExistsAsync(x => x.UserId == id, cancellationToken))
+			return Json(new { success = false, message = "This user has bookings. Lock the account instead." });
+
+		IdentityResult result;
+		try
+		{
+			result = await _userManager.DeleteAsync(user);
+		}
+		catch (DbUpdateException)
+		{
+			return Json(new { success = false, message = "This user is in use. Lock the account instead." });
+		}
 
 		if (result.Succeeded)
+		{
+			// The photo goes only after the account is really deleted. #LEARN-18
+			_fileService.DeleteImage("Users", user.ImageName);
 			return Json(new { success = true, message = "User deleted successfully." });
+		}
 
 		return Json(new { success = false, message = "Error while deleting the User." });
 	}
