@@ -35,7 +35,8 @@ You need the .NET 9 SDK and SQL Server.
    ```bash
    dotnet tool install --global dotnet-ef --version 9.0.9
    dotnet ef database update --project Vollo.Infrastructure --startup-project Vollo.Mvc
-   dotnet run --project Vollo.Mvc
+   dotnet dev-certs https --trust
+   dotnet run --project Vollo.Mvc --launch-profile https
    ```
 
 In Development you can leave `App:BaseUrl` empty. To receive webhooks locally, use the
@@ -131,7 +132,8 @@ writes a `Critical` log message. Make sure someone watches the logs.
 
 On every push, GitHub builds the project, then creates a throwaway SQL Server LocalDB
 database, starts the app and runs `.github/smoke.py`. It doesn't take a real payment, send a
-real email, test the admin pages or create a PDF.
+real email or create a PDF. Of the admin work, it tests only booking check-in, check-out and
+cancel.
 
 ## PDF download
 

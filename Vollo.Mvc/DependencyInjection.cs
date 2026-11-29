@@ -31,9 +31,13 @@ public static class DependencyInjection
     // DEPLOYMENT - "Data protection keys" encrypt login cookies, anti-forgery tokens and
     // email-link tokens. If a server loses the keys on restart or redeploy, everyone is
     // signed out and old links stop working. Point this to a folder that survives. #LEARN-19
+    // By default the app's name comes from its folder path, so deploying to another folder
+    // would make the saved keys useless. A fixed name avoids that. #LEARN-19
+    var dataProtection = services.AddDataProtection().SetApplicationName("Vollo");
+
     var keysPath = configuration["DataProtection:KeysPath"];
     if (!string.IsNullOrWhiteSpace(keysPath))
-      services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+      dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
     services
         .AddSessionConfig()

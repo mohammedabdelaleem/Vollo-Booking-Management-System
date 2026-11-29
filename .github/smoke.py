@@ -178,6 +178,41 @@ add_booking(user_id, rooms[0], "SYSUTCDATETIME()", "'cs_smoke_expired'")
 status = webhook("checkout.session.expired", "cs_smoke_expired", "unpaid")
 check("expired checkout releases the room", status == 200 and by_session("cs_smoke_expired")[0] == "Cancelled", status)
 
+add_booking(user_id, rooms[0], "SYSUTCDATETIME()", "'cs_smoke_race'")
+with ThreadPoolExecutor(6) as pool:
+    results = list(pool.map(lambda _: webhook("checkout.session.completed", "cs_smoke_race", "paid"), range(6)))
+status = webhook("checkout.session.completed", "cs_smoke_race", "paid")  # Stripe's later retry
+check("the same payment arriving at once is safe",
+      all(code in (200, 503) for code in results) and status == 200 and by_session("cs_smoke_race")[:2] == ["Approved", "1"],
+      (results, status, by_session("cs_smoke_race")))
+
+# Make the test user an admin, then sign in again to get the new role.
+sql(f"INSERT INTO AspNetUserRoles (UserId,RoleId) SELECT '{user_id}', Id FROM AspNetRoles WHERE Name='Admin'")
+post("/Auth/Login", "/Auth/Login", {"Email": EMAIL, "Password": PASSWORD})
+booking_id, room = sql("SELECT Id, VillaNumber FROM Bookings WHERE StripeSessionId='cs_smoke_race'")[0]
+
+
+def admin_action(action, fields):
+    status = post(finalize, f"/Booking/{action}", {"id": booking_id, **fields})[0]
+    return status, by_session("cs_smoke_race")[0]
+
+
+check("booking page loads for an admin", call(f"/Booking/Details/{booking_id}")[0] == 200)
+result = admin_action("CheckOut", {})
+check("a booking can't be checked out before check-in", result == (302, "Approved"), result)
+result = admin_action("CheckIn", {"villaNumber": room})
+check("admin check-in is saved", result == (302, "CheckedIn"), result)
+result = admin_action("Cancel", {})
+check("a checked-in booking can't be cancelled", result == (302, "CheckedIn"), result)
+result = admin_action("CheckOut", {})
+check("admin check-out is saved", result == (302, "Completed"), result)
+
+add_booking(user_id, rooms[0], "SYSUTCDATETIME()")
+booking_id = sql("SELECT MAX(Id) FROM Bookings")[0][0]
+post(finalize, "/Booking/Cancel", {"id": booking_id})
+status_now = sql(f"SELECT Status FROM Bookings WHERE Id={booking_id}")[0][0]
+check("admin cancel is saved", status_now == "Cancelled", status_now)
+
 codes = [post("/Auth/VerifyEmail", "/Auth/VerifyEmail", {"Email": "nobody@example.com"})[0] for _ in range(12)]
 check("sign-in forms are rate limited", 429 in codes, codes)
 

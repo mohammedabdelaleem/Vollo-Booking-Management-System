@@ -63,21 +63,26 @@ public class StripeWebhookController(
 			return Ok();
 		}
 
-		switch (stripeEvent.Type)
+		try
 		{
-			case "checkout.session.completed":
-			case "checkout.session.async_payment_succeeded":
-				await payments.ApplySessionAsync(booking, session, cancellationToken);
-				break;
+			switch (stripeEvent.Type)
+			{
+				case "checkout.session.completed":
+				case "checkout.session.async_payment_succeeded":
+					await payments.ApplySessionAsync(booking, session, cancellationToken);
+					break;
 
-			case "checkout.session.expired":
-			case "checkout.session.async_payment_failed":
-				if (booking.Status == SharedData.Status.Pending)
-				{
-					await unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Cancelled, cancellationToken: cancellationToken);
-					await unitOfWork.CompleteAsync(cancellationToken);
-				}
-				break;
+				case "checkout.session.expired":
+				case "checkout.session.async_payment_failed":
+					await payments.CancelIfPendingAsync(booking.Id, cancellationToken);
+					break;
+			}
+		}
+		catch (Exception ex) when (BookingPayments.IsDatabaseConflict(ex))
+		{
+			// Any answer other than 2xx makes Stripe send the event again later. #LEARN-12
+			logger.LogWarning(ex, "Couldn't save the webhook for booking {BookingId} yet", booking.Id);
+			return StatusCode(StatusCodes.Status503ServiceUnavailable);
 		}
 
 		return Ok();
