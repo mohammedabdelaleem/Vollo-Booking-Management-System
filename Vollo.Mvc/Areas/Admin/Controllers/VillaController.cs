@@ -30,7 +30,7 @@ public class VillaController(
 		}else
 		{
 			var villa = await _unitIfWork.Villa.GetAsync(x=>x.Id==id, cancellationToken:cancellationToken);
-			return View(villa);
+			return villa is null ? NotFound() : View(villa); // #LEARN-18
 		}		
 	}
 
@@ -101,18 +101,33 @@ public class VillaController(
 	{
 		var item = await _unitIfWork.Villa.GetAsync(x => x.Id == id, cancellationToken: cancellationToken);
 
+		if (item is null)
+			return Json(new { success = false, message = "Villa not found." });
+
+		// The database refuses to delete a villa that other rows still point to (a "foreign
+		// key"). Check first, so the admin gets an explanation and not a crash. #LEARN-18
+		if (await _unitIfWork.Booking.IsExistsAsync(x => x.VillaId == id, cancellationToken))
+			return Json(new { success = false, message = "This villa has bookings, so it can't be deleted." });
+
+		if (await _unitIfWork.Amenity.IsExistsAsync(x => x.VillaId == id, cancellationToken))
+			return Json(new { success = false, message = "Delete this villa's amenities first." });
+
 		string filename = await _unitIfWork.Villa.GetImageFileAsync(item.Id, cancellationToken);
-		if (filename != "x.png")
-			_fileService.DeleteImage("Villa", filename);
 
+		_unitIfWork.Villa.Remove(item);
+		try
+		{
+			await _unitIfWork.CompleteAsync(cancellationToken);
+		}
+		catch (DbUpdateException) // something started using it after our check
+		{
+			return Json(new { success = false, message = "This villa is in use, so it can't be deleted." });
+		}
 
-		bool successed = _unitIfWork.Villa.Remove(item);
-		await _unitIfWork.CompleteAsync(cancellationToken);
-		if (successed)
-			return Json(new { success = true, message = "Item Deleted Successfully" });
+		// Delete the file LAST. A database delete can fail and be undone; a deleted file is
+		// gone. The old order left villas with a missing picture. #LEARN-18
+		_fileService.DeleteImage("Villa", filename);
 
-		return Json(new { success = false, message = "Error While Deleting The Item" });
-	
-
-}
+		return Json(new { success = true, message = "Item Deleted Successfully" });
+	}
 }
