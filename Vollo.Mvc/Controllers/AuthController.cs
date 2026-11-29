@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Vollo.Mvc.Controllers;
 
@@ -9,6 +10,7 @@ public class AuthController
 	RoleManager<ApplicationRole> roleManager,
 	IEmailService emailService,
 	IFileService fileService,
+	IAppLinks links,
 	ILogger<AuthController> logger) : Controller
 {
 	private readonly UserManager<ApplicationUser> _userManager = userManager;
@@ -31,6 +33,7 @@ public class AuthController
 
 	[HttpPost]
 	[ValidateAntiForgeryToken]
+	[EnableRateLimiting(RateLimits.Auth)] // #LEARN-17
 	public async Task<IActionResult> Register(RegisterVm model,IFormFile? file, string returnUrl = null, CancellationToken cancellationToken = default)
 	{
 		// Validate the photo before creating anything, so the user gets a normal form
@@ -44,18 +47,25 @@ public class AuthController
 			return View(model);
 		}
 
-		if (await _userManager.Users.AnyAsync(x => x.Email == model.RegisterReq.Email, cancellationToken))
+		if (await _userManager.FindByEmailAsync(model.RegisterReq.Email) is { } existing)
 		{
-			ModelState.AddModelError("Email.Duplicate", "This Email Is Found");
-			model.Roles = await _roleManager.Roles.Where(x => !x.IsDeleted).ToListAsync(cancellationToken);
-			return View(model);
+			// An admin may be told that the account exists.
+			if (User.IsInRole(DefaultRoles.Admin))
+			{
+				ModelState.AddModelError("Email.Duplicate", "This Email Is Found");
+				model.Roles = await _roleManager.Roles.Where(x => !x.IsDeleted).ToListAsync(cancellationToken);
+				return View(model);
+			}
+
+			// SECURITY - Account enumeration again, this time on the sign-up form.
+			// A visitor sees the same page as for a new account. Only the owner of the
+			// mailbox learns that an account already exists. #LEARN-14
+			await TrySendEmailAsync(existing, "You already have an account - Vollo",
+				"Someone tried to register with this email address. You already have an account, " +
+				"so sign in, or use \"Forgot password\". If it wasn't you, ignore this email.");
+
+			return View("RegisterConfirmation");
 		}
-
-
-		string imageName=string.Empty;
-		if (file != null)
-			 imageName = await _fileService.UploadImageAsync(file, "Users", cancellationToken: cancellationToken);
-		
 
 		// create new user
 		var user = new ApplicationUser
@@ -64,7 +74,7 @@ public class AuthController
 			Email = model.RegisterReq.Email,
 			UserName = model.RegisterReq.Email,
 			PhoneNumber = model.RegisterReq.Phone,
-			ImageName = imageName,
+			ImageName = string.Empty,
 			CreatedAt = DateTime.UtcNow,
 		};
 
@@ -98,6 +108,21 @@ public class AuthController
 
 			await _userManager.AddToRoleAsync(user, selectedRole);
 
+			// RELIABILITY - Save files only AFTER the account exists. Before, a rejected
+			// sign-up (a weak password, say) left its photo on the disk forever. #LEARN-17
+			if (file != null)
+			{
+				try
+				{
+					user.ImageName = await _fileService.UploadImageAsync(file, "Users", cancellationToken: cancellationToken);
+					await _userManager.UpdateAsync(user);
+				}
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+				{
+					// A missing photo shouldn't break the sign-up.
+					logger.LogError(ex, "Couldn't save the photo for user {UserId}", user.Id);
+				}
+			}
 
 			// confirm email
 			return await ConfirmEmail(user);
@@ -117,20 +142,34 @@ public class AuthController
 		// Generate email confirmation token
 		var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
 
-		var confirmationLink = Url.Action(
-			nameof(ConfirmEmail),
-			"Auth",
-			new { userId = user.Id, token },
-			protocol: Request.Scheme);
+		// The site's address comes from configuration, not from the request. #LEARN-10
+		var confirmationLink = links.Absolute(Request,
+			Url.Action(nameof(ConfirmEmail), "Auth", new { userId = user.Id, token })!);
 
 		var subject = "Confirm your email - Vollo";
-		var body = $"Hi {user.FullName},<br/>" +
+		// The name was typed by a user, so encode it before putting it into HTML. #LEARN-14
+		var body = $"Hi {System.Net.WebUtility.HtmlEncode(user.FullName)},<br/>" +
 				   $"Please confirm your account by clicking this link: <a href='{confirmationLink}'>Confirm Email</a>";
 
-		await _emailService.SendEmailAsync(user.Email!, subject, body);
+		await TrySendEmailAsync(user, subject, body);
 
 		// Show a view that tells the user to check their email
 		return View("RegisterConfirmation");
+	}
+
+	// An email server can be down. That must not crash the page, and showing the error only
+	// for some emails would reveal which accounts exist. We log it instead. If the first
+	// confirmation email is lost, signing in with the right password sends a new one. #LEARN-14
+	private async Task TrySendEmailAsync(ApplicationUser user, string subject, string body)
+	{
+		try
+		{
+			await _emailService.SendEmailAsync(user.Email!, subject, body);
+		}
+		catch (Exception ex)
+		{
+			logger.LogError(ex, "Couldn't send an email to user {UserId}", user.Id);
+		}
 	}
 
 	public async Task<IActionResult> ConfirmEmail(string userId, string token)
@@ -162,6 +201,7 @@ public class AuthController
 
 	[HttpPost]
 	[ValidateAntiForgeryToken]
+	[EnableRateLimiting(RateLimits.Auth)] // #LEARN-17
 	public async Task<IActionResult> Login(LoginRequestVm request, string returnUrl = null, CancellationToken cancellationToken = default)
 	{
 		if (!ModelState.IsValid)
@@ -196,7 +236,12 @@ public class AuthController
 	  if(await _userManager.IsInRoleAsync(user,DefaultRoles.Admin))
 		return RedirectToAction("Index","Home", new {area=DefaultRoles.Admin});
 
-			return string.IsNullOrEmpty(returnUrl) ? Redirect("~/") : Redirect(returnUrl);
+			// SECURITY - "Open redirect".
+			// Problem: /Auth/Login?returnUrl=https://evil.com sent the user to evil.com right
+			// after a real sign-in. A fake copy of our login page there could steal the
+			// password.
+			// Fix: follow the address only if it points inside our own site. #LEARN-13
+			return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : Redirect("~/");
 		}
 
 		if (loginResult.IsLockedOut)
@@ -210,8 +255,24 @@ public class AuthController
 			//ModelState.AddModelError(string.Empty, "You are not allowed to login. Please confirm your email or contact support.");
 			//return View(request);
 
-			return await ConfirmEmail(user);
+			// SECURITY - "Not allowed" (email not confirmed) is answered BEFORE the password
+			// is checked. So anyone who knew an email address could make us send mail to it,
+			// and learn that the account exists. Check the password ourselves, and count
+			// wrong guesses toward lockout. #LEARN-14
+			if (await _userManager.IsLockedOutAsync(user))
+			{
+				ModelState.AddModelError(string.Empty, "Your account has been locked. Please try again later.");
+				return View(request);
+			}
 
+			if (!await _userManager.CheckPasswordAsync(user, request.Password))
+			{
+				await _userManager.AccessFailedAsync(user);
+				ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+				return View(request);
+			}
+
+			return await ConfirmEmail(user);
 		}
 
 		if (loginResult.RequiresTwoFactor)
@@ -248,6 +309,7 @@ public class AuthController
 
 	[HttpPost]
 	[ValidateAntiForgeryToken]
+	[EnableRateLimiting(RateLimits.Auth)] // #LEARN-17
 	public async Task<IActionResult> VerifyEmail(VerifyEmailVm model)
 	{
 		if (!ModelState.IsValid)
@@ -263,7 +325,9 @@ public class AuthController
 		if (await _userManager.FindByEmailAsync(model.Email) is { } user)
 		{
 			var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
-			var resetLink = Url.Action("ChangePassword", "Auth", new { email = user.Email, token = resetToken }, Request.Scheme);
+			// This link carries a secret, so its address must come from us. #LEARN-10
+			var resetLink = links.Absolute(Request,
+				Url.Action("ChangePassword", "Auth", new { email = user.Email, token = resetToken })!);
 
 			var subject = "Reset Password";
 			var body = $"Please Reset Your Password By Clicking Here: <a href='{resetLink}'>Reset Password</a>";
@@ -295,19 +359,20 @@ public class AuthController
 			return RedirectToAction(nameof(VerifyEmail));
 
 
-		return View(new ChangePasswordVm { Email = email, Token = token, NewPassword = "xxx", ConfirmedPassword = "xxx" });
+		// The password boxes start empty. The old code filled them with "xxx". #LEARN-17
+		return View(new ChangePasswordVm { Email = email, Token = token });
 	}
 
 
 	[HttpPost]
 	[ValidateAntiForgeryToken]
+	[EnableRateLimiting(RateLimits.Auth)] // #LEARN-17
 	public async Task<IActionResult> ChangePassword(ChangePasswordVm model)
 	{
-		//if (!ModelState.IsValid)
-		//	{
-		//		ModelState.AddModelError("", "Something Went Wrong");
-		//		return View(model); 
-		//	}
+		// This check was commented out, so empty values reached Identity and could crash
+		// the page. Always check ModelState before using a model. #LEARN-17
+		if (!ModelState.IsValid)
+			return View(model);
 
 		// The reset form must not reveal accounts either. An unknown email gets the same
 		// message as a bad token. #LEARN-09
