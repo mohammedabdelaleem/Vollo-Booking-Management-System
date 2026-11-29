@@ -1,10 +1,13 @@
 using Stripe.Checkout;
+using System.Data;
+using System.Data.Common;
 
 namespace Vollo.Mvc.Services;
 
 public interface IBookingPayments
 {
 	Task ApplySessionAsync(Booking booking, Session session, CancellationToken cancellationToken = default);
+	Task CancelIfPendingAsync(int bookingId, CancellationToken cancellationToken = default);
 	Task<bool> TryCloseCheckoutAsync(string? sessionId, CancellationToken cancellationToken = default);
 }
 
@@ -18,40 +21,85 @@ public class BookingPayments(IUnitOfWork unitOfWork, ILogger<BookingPayments> lo
 		ex is Stripe.StripeException or HttpRequestException ||
 		(ex is TaskCanceledException && !cancellationToken.IsCancellationRequested);
 
+	// "DbException" is the database's own error. EF Core sometimes wraps it. #LEARN-11
+	public static bool IsDatabaseConflict(Exception ex) =>
+		ex is DbException or DbUpdateException || ex.InnerException is DbException or DbUpdateException;
+
 	public async Task ApplySessionAsync(Booking booking, Session session, CancellationToken cancellationToken = default)
 	{
-		if (!string.Equals(session.PaymentStatus, "paid", StringComparison.OrdinalIgnoreCase) || booking.IsPaymentSuccessful)
+		if (!string.Equals(session.PaymentStatus, "paid", StringComparison.OrdinalIgnoreCase))
 			return;
 
-		if (booking.Status == SharedData.Status.Pending)
-		{
-			// Some payment methods finish late, after the hold has ended. Check the room
-			// again before confirming, and move the guest if somebody else has it. #LEARN-11
-			var room = await FindRoomForAsync(booking, cancellationToken);
+		// CONCURRENCY - The webhook, the success page and an admin can act on the same
+		// booking at the same moment. The copy passed in may already be old: for example,
+		// the success page read it BEFORE waiting for Stripe. So start a serializable
+		// transaction and read the booking again inside it. If two requests still collide,
+		// the database stops one of them and nothing of it is saved. #LEARN-12
+		using var transaction = await unitOfWork.DbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
-			if (room is null)
-			{
-				// We have the money but no room. A person has to decide what happens.
-				await unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Cancelled, cancellationToken: cancellationToken);
-				booking.Status = SharedData.Status.Cancelled;
-				logger.LogCritical("Booking {BookingId} was paid but no room is free. Refund it in Stripe.", booking.Id);
-			}
-			else
-			{
-				await unitOfWork.Booking.UpdateStatus(booking.Id, SharedData.Status.Approved, cancellationToken: cancellationToken);
-				await unitOfWork.Booking.AssignRoom(booking.Id, room.Value, cancellationToken);
-				booking.Status = SharedData.Status.Approved;
-				booking.VillaNumber = room.Value;
-			}
-		}
-		else if (booking.Status == SharedData.Status.Cancelled)
+		var current = await unitOfWork.Booking.GetAsync(x => x.Id == booking.Id, cancellationToken: cancellationToken);
+		if (current is null)
+			return;
+
+		var status = current.Status;
+		var roomNumber = current.VillaNumber;
+		string? refundReason = null;
+
+		if (!current.IsPaymentSuccessful)
 		{
-			logger.LogCritical("Payment arrived for cancelled booking {BookingId}. Refund it in Stripe.", booking.Id);
+			if (status == SharedData.Status.Pending)
+			{
+				// Some payment methods finish late, after the hold has ended. Check the room
+				// again before confirming, and move the guest if somebody else has it. #LEARN-11
+				var room = await FindRoomForAsync(current, cancellationToken);
+
+				if (room is null)
+				{
+					// We have the money but no room. A person has to decide what happens.
+					status = SharedData.Status.Cancelled;
+					refundReason = "no room is free";
+					await unitOfWork.Booking.UpdateStatus(current.Id, status, cancellationToken: cancellationToken);
+				}
+				else
+				{
+					status = SharedData.Status.Approved;
+					roomNumber = room.Value;
+					await unitOfWork.Booking.UpdateStatus(current.Id, status, cancellationToken: cancellationToken);
+					await unitOfWork.Booking.AssignRoom(current.Id, roomNumber, cancellationToken);
+				}
+			}
+			else if (status == SharedData.Status.Cancelled)
+			{
+				refundReason = "the booking was already cancelled";
+			}
+
+			await unitOfWork.Booking.MarkAsPaid(current.Id, session.PaymentIntentId, cancellationToken);
+			await unitOfWork.CompleteAsync(cancellationToken);
+			await transaction.CommitAsync(cancellationToken);
+
+			if (refundReason is not null)
+				logger.LogCritical("Booking {BookingId} was paid but {Reason}. Refund it in Stripe.", current.Id, refundReason);
 		}
 
-		await unitOfWork.Booking.MarkAsPaid(booking.Id, session.PaymentIntentId, cancellationToken);
-		await unitOfWork.CompleteAsync(cancellationToken);
+		// Tell the caller what is really stored now.
+		booking.Status = status;
+		booking.VillaNumber = roomNumber;
 		booking.IsPaymentSuccessful = true;
+	}
+
+	// Cancels only a booking that is STILL pending, so a payment that has just been saved is
+	// never overwritten. #LEARN-12
+	public async Task CancelIfPendingAsync(int bookingId, CancellationToken cancellationToken = default)
+	{
+		using var transaction = await unitOfWork.DbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
+		var current = await unitOfWork.Booking.GetAsync(x => x.Id == bookingId, cancellationToken: cancellationToken);
+		if (current?.Status != SharedData.Status.Pending)
+			return;
+
+		await unitOfWork.Booking.UpdateStatus(bookingId, SharedData.Status.Cancelled, cancellationToken: cancellationToken);
+		await unitOfWork.CompleteAsync(cancellationToken);
+		await transaction.CommitAsync(cancellationToken);
 	}
 
 	// Closes an unpaid checkout page, so it can't be paid later. Returns true when the page
