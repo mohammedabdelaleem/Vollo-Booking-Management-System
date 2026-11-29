@@ -18,3 +18,46 @@ jobs:
         with:
           dotnet-version: 9.0.x
       - run: dotnet build Vollo.Mvc/Vollo.Mvc.csproj --configuration Release
+
+  # Runs on Windows because it already includes SQL Server LocalDB. #LEARN-19
+  smoke-test:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      SQL_CONNECTION: Server=(localdb)\MSSQLLocalDB;Database=VolloCi;Trusted_Connection=True;TrustServerCertificate=True
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Start the database server
+        run: sqllocaldb start MSSQLLocalDB
+      - name: Create the database from the migrations
+        run: |
+          dotnet tool install --global dotnet-ef --version 9.0.9
+          dotnet ef database update --project Vollo.Infrastructure --startup-project Vollo.Mvc --connection "$env:SQL_CONNECTION"
+      - name: Publish
+        run: dotnet publish Vollo.Mvc/Vollo.Mvc.csproj --configuration Release --output publish
+      - name: Start the app and test it
+        shell: bash
+        env:
+          ASPNETCORE_ENVIRONMENT: Production
+          ASPNETCORE_URLS: http://localhost:5099
+          ConnectionStrings__constr: ${{ env.SQL_CONNECTION }}
+          # Fake values for this test only. Real secrets never belong in a repository.
+          App__BaseUrl: http://localhost:5099
+          StripeKeys__SecretKey: sk_test_not_a_real_key
+          StripeKeys__WebhookSecret: whsec_smoke_test_only
+          EmailSettings__From: no-reply@example.com
+          EmailSettings__SmtpServer: localhost
+          EmailSettings__Port: "2525"
+          SMOKE_URL: http://localhost:5099
+          SMOKE_SQL_SERVER: (localdb)\MSSQLLocalDB
+          SMOKE_SQL_DATABASE: VolloCi
+        run: |
+          (cd publish && dotnet Vollo.Mvc.dll > ../app.log 2>&1) &
+          python .github/smoke.py && result=0 || result=$?
+          echo "----- application log (last 150 lines) -----"
+          tail -n 150 app.log
+          exit $result
