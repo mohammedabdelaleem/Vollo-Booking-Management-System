@@ -20,6 +20,7 @@ public static class DependencyInjection
         options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 
     services.AddAuthConfig(configuration);
+    services.AddAuthRateLimit(); // #LEARN-17
 
     services
         .AddSessionConfig()
