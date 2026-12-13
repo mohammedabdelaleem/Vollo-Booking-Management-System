@@ -26,6 +26,11 @@ public static class SharedData
 		public const string Cancelled = "Cancelled";
 		public const string Refunded = "Refunded";
 
+		// The payment was received and the booking wasn't cancelled or refunded.
+		// Keep this rule in one place, so pages can't disagree about it. #LEARN-06
+		public static bool IsConfirmed(string? status) =>
+			status is Approved or CheckedIn or Completed;
+
 	}
 
 

@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.AspNetCore.Identity;
+using System.Linq.Expressions;
 using Vollo.Infrastructure.Repository;
 
 namespace Vollo.Mvc.Services
@@ -12,23 +13,42 @@ namespace Vollo.Mvc.Services
     private readonly UserManager<ApplicationUser> _userManager = userManager;
 
 
-    // 13/1/2025
-    // previous month : 12 , previous year : 2024
+    // BUG - Month boundaries.
+    // Problem 1: the previous month was kept in "static" fields. They are calculated once
+    // for the whole application, so after the month changed, a running app kept comparing
+    // with the old month until it restarted.
+    // Problem 2: it mixed DateTime.UtcNow (year) with DateTime.Now (month). Near midnight
+    // at the end of a month or year, these can disagree.
+    // Fix: use UtcNow only, take the 1st of this month, and let AddMonths(-1) handle
+    // January. These are instance fields, and the service is "Scoped" (new per request). #LEARN-07
+    private readonly DateTime _currentMonthStartDay = new(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+    private DateTime _previouMonthStartDay => _currentMonthStartDay.AddMonths(-1);
 
-    static int _previousMonth = DateTime.UtcNow.Month == 1 ? 12 : DateTime.UtcNow.Month - 1;
-    static int _previousYear = _previousMonth == 12 ? DateTime.UtcNow.Year - 1 : DateTime.UtcNow.Year;
 
-    private readonly DateTime _previouMonthStartDay = new(_previousYear, _previousMonth, 1);
-    private readonly DateTime _currentMonthStartDay = new(DateTime.UtcNow.Year, DateTime.Now.Month, 1);
+    // BUG - "A != Pending || A != Cancelled" is ALWAYS true, because no value can equal
+    // both. So every booking was counted, including unpaid and cancelled ones.
+    // Fix: list the statuses we DO want. It also keeps out Refunded, and any status you
+    // add later. It is an Expression (not a normal method), so EF Core can translate it
+    // to SQL and filter inside the database. #LEARN-07
+    private static readonly Expression<Func<Booking, bool>> IsConfirmedBooking =
+        x => x.Status == SharedData.Status.Approved ||
+             x.Status == SharedData.Status.CheckedIn ||
+             x.Status == SharedData.Status.Completed;
+
+    // The same statuses plus a start date, so SQL does BOTH filters and old rows are never
+    // loaded into memory. SharedData.Status.IsConfirmed has the same list for C# code; EF
+    // can't translate a call to that method. If you change one list, change all of them. #LEARN-07
+    private static Expression<Func<Booking, bool>> ConfirmedSince(DateTime since) =>
+        x => x.BookingDate >= since &&
+             (x.Status == SharedData.Status.Approved ||
+              x.Status == SharedData.Status.CheckedIn ||
+              x.Status == SharedData.Status.Completed);
 
 
     public async Task<RadialBarChartVM> GetTotalBookingsRadialChartData()
     {
-      // Get all bookings except Pending & Cancelled
-      var bookings = await _unitOfWork.Booking.GetAllAsync(
-          x => x.Status != SharedData.Status.Pending ||
-               x.Status != SharedData.Status.Cancelled
-      );
+      // Only paid, active or finished bookings count. #LEARN-07
+      var bookings = await _unitOfWork.Booking.GetAllAsync(IsConfirmedBooking);
 
       // Count bookings in current month (from 1st day until now)
       var totalBookingsByCurrentMonth = bookings.Count(
@@ -76,11 +96,8 @@ namespace Vollo.Mvc.Services
 
     public async Task<RadialBarChartVM> GetTotalRevenueRadialChartData()
     {
-      // Get all bookings except Pending & Cancelled
-      var bookings = await _unitOfWork.Booking.GetAllAsync(
-          x => x.Status != SharedData.Status.Pending ||
-               x.Status != SharedData.Status.Cancelled
-      );
+      // Only paid, active or finished bookings count. #LEARN-07
+      var bookings = await _unitOfWork.Booking.GetAllAsync(IsConfirmedBooking);
 
       // Count bookings in current month (from 1st day until now)
       var totalRevenue = bookings.Sum(x => x.TotalCost);
@@ -115,10 +132,13 @@ namespace Vollo.Mvc.Services
     {
       // booking coresponding to the specific date 
 
-      var bookingDate = (await _unitOfWork.Booking.GetAllAsync(
-          x => x.BookingDate >= DateTime.UtcNow.AddDays(-40) &&
-          x.BookingDate.Date <= DateTime.UtcNow.Date)
-          ).GroupBy(x => x.BookingDate.Date)
+      // The line chart uses the same rule, so it agrees with the totals above it. #LEARN-07
+      var since = DateTime.UtcNow.AddDays(-40);
+      var confirmed = await _unitOfWork.Booking.GetAllAsync(ConfirmedSince(since));
+
+      var bookingDate = confirmed
+          .Where(x => x.BookingDate.Date <= DateTime.UtcNow.Date)
+          .GroupBy(x => x.BookingDate.Date)
           .Select(x => new
           {
             DateTime = x.Key,
@@ -188,14 +208,8 @@ namespace Vollo.Mvc.Services
       // calculate the returning customers bookings
 
 
-      // Get all bookings except Pending & Cancelled
-      var bookings = await _unitOfWork.Booking.GetAllAsync(
-          x =>
-          x.BookingDate >= DateTime.UtcNow.AddDays(-40)
-          &&
-          (x.Status != SharedData.Status.Pending ||
-               x.Status != SharedData.Status.Cancelled)
-      );
+      // Confirmed bookings from the last 40 days, filtered in the database. #LEARN-07
+      var bookings = await _unitOfWork.Booking.GetAllAsync(ConfirmedSince(DateTime.UtcNow.AddDays(-40)));
 
       var customersWithOneBooking = bookings
                   .GroupBy(x => x.UserId)

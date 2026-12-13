@@ -60,7 +60,7 @@ public class RoleController(RoleManager<ApplicationRole> roleManager) : Controll
 			.ProjectToType<RoleVm>()
 			.SingleOrDefaultAsync(cancellationToken);
 
-		return View(role);
+		return role is null ? NotFound() : View(role); // #LEARN-18
 	}
 
 	[HttpPost]
@@ -89,7 +89,11 @@ public class RoleController(RoleManager<ApplicationRole> roleManager) : Controll
 				CreatedAt = DateTime.UtcNow,
 			};
 
-			await _roleManager.CreateAsync(newRole);
+			// Identity reports failures in the result. Ignoring it showed "success" even
+			// when nothing was saved. #LEARN-18
+			var created = await _roleManager.CreateAsync(newRole);
+			if (!created.Succeeded)
+				return ShowRoleErrors(created, item);
 
 			// Ensure only one default role
 			if (item.IsDefault)
@@ -111,11 +115,19 @@ public class RoleController(RoleManager<ApplicationRole> roleManager) : Controll
 				return RedirectToAction(nameof(Index));
 			}
 
+			if (IsBuiltIn(targetRole.Name) && targetRole.Name != item.Name)
+			{
+				ModelState.AddModelError("", "The built-in Admin and Member roles can't be renamed.");
+				return View(nameof(Edit), item);
+			}
+
 			targetRole.Name = item.Name;
 			targetRole.NormalizedName = item.Name.ToUpperInvariant();
 
 
-			await _roleManager.UpdateAsync(targetRole);
+			var updated = await _roleManager.UpdateAsync(targetRole);
+			if (!updated.Succeeded)
+				return ShowRoleErrors(updated, item);
 
 			if (item.IsDefault)
 			{
@@ -127,6 +139,20 @@ public class RoleController(RoleManager<ApplicationRole> roleManager) : Controll
 
 		return RedirectToAction(nameof(Index));
 	}
+
+	private IActionResult ShowRoleErrors(IdentityResult result, RoleVm item)
+	{
+		foreach (var error in result.Errors)
+			ModelState.AddModelError("", error.Description);
+
+		return View(nameof(Edit), item);
+	}
+
+	// The code depends on these two names: [Authorize(Roles = "Admin")] stops working if the
+	// Admin role is renamed or deleted, and nobody could manage the site. #LEARN-18
+	private static bool IsBuiltIn(string? roleName) =>
+		string.Equals(roleName, DefaultRoles.Admin, StringComparison.OrdinalIgnoreCase) ||
+		string.Equals(roleName, DefaultRoles.Member, StringComparison.OrdinalIgnoreCase);
 
 	private async Task UnsetOtherDefaultsAsync(string roleId, CancellationToken cancellationToken)
 	{
@@ -146,11 +172,19 @@ public class RoleController(RoleManager<ApplicationRole> roleManager) : Controll
 
 	[HttpPost]
 	[ValidateAntiForgeryToken]
-	public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken = default)
+	public async Task<IActionResult> Delete(string id, [FromServices] UserManager<ApplicationUser> userManager,
+		CancellationToken cancellationToken = default)
 	{
 		var role = await _roleManager.Roles.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 		if (role == null)
 			return Json(new { success = false, message = "Role not found." });
+
+		if (IsBuiltIn(role.Name))
+			return Json(new { success = false, message = "The built-in Admin and Member roles can't be deleted." });
+
+		// Deleting a role would also remove it from everyone who has it. #LEARN-18
+		if ((await userManager.GetUsersInRoleAsync(role.Name!)).Count > 0)
+			return Json(new { success = false, message = "Remove this role from its users first." });
 
 		var result = await _roleManager.DeleteAsync(role);
 

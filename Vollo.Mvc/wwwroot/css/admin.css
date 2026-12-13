@@ -4,6 +4,8 @@ body.v-admin { display: block; }
 .v-sidebar { --bs-offcanvas-width: 17rem; --bs-offcanvas-bg: #0b2b31; background-color: #0b2b31 !important; color: #cfe0e2; }
 .v-sidebar .v-brand, .v-sidebar .v-brand:hover { color: #fff; }
 .v-sidebar .nav-link { display: flex; align-items: center; gap: .75rem; color: #cfe0e2; border-radius: .65rem; padding: .65rem .85rem; font-weight: 600; }
+/* Sign out is a button inside a form; make it look like the other links. #LEARN-05 */
+.v-sidebar button.nav-link { width: 100%; border: 0; background: transparent; text-align: start; }
 .v-sidebar .nav-link:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 .v-sidebar .nav-link.active { background: var(--v-gold); color: #17272a; }
 @media (min-width: 992px) {

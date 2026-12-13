@@ -31,14 +31,12 @@
             <div class="v-card v-card-pad">
                 <h2 class="h4 mb-3">Guest details</h2>
                 <form method="post" data-busy-on-submit>
-                    <input asp-for="Id" hidden />
+                    @* SECURITY - Send only what the server needs to find the villa and the stay.
+                       Price, total, user id and booking id are NOT sent: hidden inputs can be
+                       edited by the user, so the server works those out itself. #LEARN-02 *@
                     <input asp-for="VillaId" hidden />
-                    <input asp-for="UserId" hidden />
-                    <input asp-for="CheckInDate" hidden />
-                    <input asp-for="CheckOutDate" hidden />
+                    <input type="hidden" name="CheckInDate" value="@Model.CheckInDate.ToString("yyyy-MM-dd", invariant)" />
                     <input asp-for="Nights" hidden />
-                    <input asp-for="PricePerNight" hidden />
-                    <input asp-for="TotalCost" hidden />
 
                     <div class="mb-3">
                         <label asp-for="Name" class="form-label">Full name</label>

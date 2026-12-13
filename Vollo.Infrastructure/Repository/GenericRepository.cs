@@ -160,7 +160,16 @@ bool isTracked = false,
 				throw new InvalidOperationException($"Entity with Id {entity.Id} not found.");
 				
 
+			// BUG - Adapt copies EVERY property, including the ones the edit form never sends.
+			// So each edit replaced "created by" and "created on" with empty defaults.
+			// Keep the original values. #LEARN-18
+			var createdBy = entityDb.CreatedBy;
+			var createdDate = entityDb.CreatedDate;
+
 			entity.Adapt(entityDb);
+
+			entityDb.CreatedBy = createdBy;
+			entityDb.CreatedDate = createdDate;
 
 			entityDb.UpdatedDate = DateTime.UtcNow;
 			entityDb.UpdatedBy = username;

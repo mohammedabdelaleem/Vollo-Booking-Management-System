@@ -25,11 +25,11 @@ namespace Vollo.Mvc.Controllers
      CancellationToken cancellationToken = default)
     {
 
-      if (nights <= 0)
-        return BadRequest("Nights must be positive");
-
-      if (checkInDate < DateOnly.FromDateTime(DateTime.Today))
-        return BadRequest("Invalid date");
+      // PERFORMANCE and SECURITY - Limit every number that controls a loop. The room search
+      // loops once per night, so "nights=2000000000" from an anonymous visitor would keep
+      // the server's CPU busy. This is a "denial of service" attack. #LEARN-16
+      if (!BookingRules.IsValidStay(checkInDate, nights))
+        return BadRequest("Invalid date or number of nights");
 
       var villas = await _unitOfWork.Villa.GetAllAsync(
           include: q => q.Include(x => x.Amenities),
@@ -37,9 +37,9 @@ namespace Vollo.Mvc.Controllers
 
       var villaNumbers = await _unitOfWork.VillaNumber.GetAllAsync(cancellationToken: cancellationToken);
 
+      // The search uses the same "busy room" rule as checkout, so they agree. #LEARN-11
       var bookings = await _unitOfWork.Booking.GetAllAsync(
-          x => x.Status == SharedData.Status.CheckedIn ||
-               x.Status == SharedData.Status.Approved,
+          BookingRules.HoldingRooms(DateTime.UtcNow),
           cancellationToken: cancellationToken);
 
       //  group once - super
