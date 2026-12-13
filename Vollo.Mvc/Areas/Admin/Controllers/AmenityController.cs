@@ -35,7 +35,11 @@ public class AmenityController(IUnitOfWork unitIfWork) : Controller
 		else
 		{
 			var amenity = await _unitIfWork.Amenity.GetAsync(x => x.Id == id, include: q => q.Include(x => x.Villa!), cancellationToken: cancellationToken);
-			amenityVM.Amenity = amenity!;
+			// An id from the URL may not exist. Answer 404 instead of crashing. #LEARN-18
+			if (amenity is null)
+				return NotFound();
+
+			amenityVM.Amenity = amenity;
 			return View(amenityVM);
 		}
 	}
@@ -86,7 +90,10 @@ public class AmenityController(IUnitOfWork unitIfWork) : Controller
 	{
 		var item = await _unitIfWork.Amenity.GetAsync(x => x.Id == id, cancellationToken: cancellationToken);
 
-		bool successed = _unitIfWork.Amenity.Remove(item!);
+		if (item is null) // for example, already deleted in another tab #LEARN-18
+			return Json(new { success = false, message = "Amenity not found." });
+
+		bool successed = _unitIfWork.Amenity.Remove(item);
 		await _unitIfWork.CompleteAsync(cancellationToken);
 		if (successed)
 			return Json(new { success = true, message = "Amenity Deleted Successfully" });

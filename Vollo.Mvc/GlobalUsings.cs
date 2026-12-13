@@ -2,6 +2,7 @@
 global using MapsterMapper;
 global using Microsoft.AspNetCore.Authentication.Cookies;
 global using Microsoft.AspNetCore.Identity;
+global using Microsoft.AspNetCore.Mvc;
 global using Microsoft.EntityFrameworkCore;
 global using System.Reflection;
 global using Vollo.Utilities.Abstractions.Consts;
