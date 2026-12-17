@@ -198,4 +198,19 @@ img { max-width: 100%; }
 .toast.is-error { border-left-color: var(--bs-danger); }
 .swal2-popup { background: var(--v-surface) !important; color: var(--v-ink) !important; border-radius: 1rem !important; }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* style for villanumber text edidto */
+#main > form > div > div:nth-child(9) > div > div.ck.ck-editor__main > div > p {
+    color: #000 
+}
+
+.ck.ck-editor__main > .ck-editor__editable {
+background-color: antiquewhite !important
+
+}
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: .01ms !important;
+            transition-duration: .01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
