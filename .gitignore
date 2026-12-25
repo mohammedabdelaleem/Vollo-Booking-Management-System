@@ -1,15 +1,35 @@
-# Visual Studio
+# ASP.NET Core Configuration - Sensitive Files
+**/appsettings.Development.json
+**/appsettings.Production.json
+**/appsettings.Staging.json
+**/appsettings.json
+# Local configuration overrides
+
+**/appsettings.*.local.json
+
+# User Secrets
+secrets.json
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE
 .vs/
-bin/
-obj/
+.idea/
+
+# Build outputs
+[Bb]in/
+[Oo]bj/
 
 # User-specific files
 *.user
 *.suo
 
-# Build results
-*.dll
-*.exe
-
 # Logs
 *.log
+
+# Publish outputs
+publish/
+artifacts/
