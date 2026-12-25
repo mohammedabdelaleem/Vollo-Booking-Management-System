@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Vollo – Villa Booking Management System
 
 A villa reservation web application built with **ASP.NET Core 9 MVC**, **Entity Framework Core** and **SQL Server**. Guests check availability, book and pay online; administrators manage the villas and the full booking lifecycle.
